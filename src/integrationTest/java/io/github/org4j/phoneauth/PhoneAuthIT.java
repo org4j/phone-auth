@@ -20,10 +20,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(classes = TestApp.class)
+@RecordApplicationEvents
 class PhoneAuthIT {
 
   static final ResourceBundle IMAGES = ResourceBundle.getBundle("images");
@@ -60,6 +63,7 @@ class PhoneAuthIT {
   @Autowired PhoneAuth auth;
   @Autowired Recording taf;
   @Autowired Recording sms;
+  @Autowired ApplicationEvents events;
 
   @Autowired
   @Qualifier("authDataSource")
@@ -190,6 +194,117 @@ class PhoneAuthIT {
     refused(
         PhoneAuthExceptionStatus.SESSION_INVALID,
         () -> auth.checkRefresh(claims.accountId(), claims.sessionId(), key));
+  }
+
+  @Test
+  void aRecoverySetsTheNewPasswordAndSignsThisPhoneIn() {
+    signUp();
+    var other = UUID.randomUUID().toString();
+
+    var ticket =
+        auth.recoverPassword(
+            new Recovery(
+                step(Flow.RECOVERY, "sms", other), number, "a new passphrase", other, "d"));
+
+    assertThat(ticket.level()).isEqualTo(1);
+    assertThat(auth.takeTicket(ticket.value(), other).level()).isEqualTo(1);
+    assertThat(auth.signIn(signIn(step(Flow.SIGN_IN, "sms", key), "a new passphrase", key)))
+        .isNotNull();
+    assertThat(events.stream(PasswordChanged.class))
+        .extracting(PasswordChanged::recovered)
+        .containsExactly(true);
+  }
+
+  @Test
+  void anAccountThatReachedLevelTwoDoesNotRecoverWithAnSmsCode() {
+    signUp();
+    signIn("taf", key);
+
+    refused(
+        PhoneAuthExceptionStatus.LEVEL_TOO_LOW,
+        () ->
+            auth.recoverPassword(
+                new Recovery(
+                    step(Flow.RECOVERY, "sms", key), number, "a new passphrase", key, "d")));
+  }
+
+  @Test
+  void theLanguageChanges() {
+    signUp();
+    var claims = auth.takeTicket(signIn("sms", key).value(), key);
+
+    auth.changeLanguage(claims.accountId(), key, Locale.of("ru"));
+
+    assertThat(
+            JdbcClient.create(dataSource)
+                .sql("SELECT language FROM auth.account WHERE id = :id")
+                .param("id", claims.accountId())
+                .query(String.class)
+                .single())
+        .isEqualTo("ru");
+  }
+
+  @Test
+  void aDeletionNeedsThePasswordThenClosesTheAccountAndFreesTheNumber() {
+    signUp();
+    var claims = auth.takeTicket(signIn("sms", key).value(), key);
+    refused(
+        PhoneAuthExceptionStatus.CREDENTIALS_INVALID,
+        () -> auth.deleteAccount(deletion(claims.accountId(), "not the password")));
+
+    auth.deleteAccount(deletion(claims.accountId(), PASSWORD));
+
+    refused(
+        PhoneAuthExceptionStatus.SESSION_INVALID,
+        () -> auth.checkRefresh(claims.accountId(), claims.sessionId(), key));
+    assertThat(events.stream(AccountClosed.class))
+        .containsExactly(new AccountClosed(claims.accountId(), Closure.DELETED));
+    signUp();
+  }
+
+  @Test
+  void aConsentWithdrawalClosesTheAccount() {
+    signUp();
+    var claims = auth.takeTicket(signIn("sms", key).value(), key);
+
+    auth.withdrawConsent(claims.accountId(), key);
+
+    refused(
+        PhoneAuthExceptionStatus.SESSION_INVALID,
+        () -> auth.checkRefresh(claims.accountId(), claims.sessionId(), key));
+    assertThat(events.stream(AccountClosed.class))
+        .containsExactly(new AccountClosed(claims.accountId(), Closure.CONSENT_WITHDRAWN));
+  }
+
+  @Test
+  void eachChangeIsPublished() {
+    signUp();
+    var claims = auth.takeTicket(signIn("sms", key).value(), key);
+    auth.signOut(claims.accountId(), key);
+    for (var i = 0; i < 3; i++) {
+      try {
+        auth.signIn(signIn(step(Flow.SIGN_IN, "sms", key), "not the password", key));
+      } catch (GeneralException e) {
+        // expected: each is a wrong password
+      }
+    }
+
+    assertThat(events.stream(AccountOpened.class))
+        .extracting(AccountOpened::phoneNumber)
+        .containsExactly(number);
+    assertThat(events.stream(SignedIn.class))
+        .extracting(SignedIn::accountId)
+        .containsExactly(claims.accountId());
+    assertThat(events.stream(SignedOut.class))
+        .containsExactly(new SignedOut(claims.accountId(), key));
+    assertThat(events.stream(SignInLocked.class))
+        .extracting(SignInLocked::phoneNumber)
+        .containsExactly(number);
+  }
+
+  private Deletion deletion(UUID accountId, String password) {
+    return new Deletion(
+        accountId, key, step(Flow.DELETION, "sms", key), password, UUID.randomUUID());
   }
 
   private CodeRequest code(Flow flow, String channel, String phoneKey) {

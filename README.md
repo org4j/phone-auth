@@ -18,8 +18,10 @@ implementation libs.phoneAuth
 | sign up | an account at level 1 with an Argon2id password and the consents given |
 | sign in | a session on this phone at the level its code proves, and a 60-second ticket |
 | sign out | ends this phone's session |
-| change, recover the password | with a code; a session at least as high as the account's highest level |
-| change the language, delete the account, withdraw consent | the same level rule |
+| change the password | with a code and the current one; a session at least as high as the account's highest level |
+| recover the password | with a code, when the app's `Assurance` finds the proof enough for the account's highest level; a session on this phone follows |
+| change the language | from any session |
+| delete the account, withdraw consent | the level rule; deletion also takes a code and the password. The account closes and its number is free |
 | take a ticket, check a refresh | for the token server, before it issues or refreshes tokens |
 
 ## Seams
@@ -35,4 +37,10 @@ Everything else is a setting: consents, texts, password and lockout rules, test 
 
 The account (credentials only), its phones, sessions, consents and request ids live in the app's
 own schema: its changelog includes this library's. Codes, step tokens and tickets live in Valkey.
-The app links its own data to the account's id, and hears of what happens through events.
+The app links its own data to the account's id.
+
+## Events
+
+Published once each change has committed: `AccountOpened`, `SignedIn`, `SignedOut`,
+`PasswordChanged`, `SignInLocked` and `AccountClosed`. The app sends its own messages from them,
+such as an alert after a sign-in.

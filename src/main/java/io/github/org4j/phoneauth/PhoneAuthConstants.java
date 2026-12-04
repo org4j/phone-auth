@@ -32,6 +32,7 @@ public final class PhoneAuthConstants {
   static final String REQUEST_CODE = "requestCode";
   static final String SIGN_UP = "signUp";
   static final String CHANGE_PASSWORD = "changePassword";
+  static final String DELETE_ACCOUNT = "deleteAccount";
 
   static final String ACCOUNT_COLUMNS =
       "id, phone_number_hash, password_hash, language, highest_level";
@@ -51,6 +52,12 @@ public final class PhoneAuthConstants {
           + " VALUES (:id, :hash, :password, :language, :level, :now)";
   static final String ACCOUNT_PASSWORD =
       "UPDATE %1$s.account SET password_hash = :password WHERE id = :id";
+  static final String ACCOUNT_LANGUAGE =
+      "UPDATE %1$s.account SET language = :language WHERE id = :id";
+  static final String ACCOUNT_CLOSE =
+      "UPDATE %1$s.account SET closed_at = :now WHERE id = :id AND closed_at IS NULL";
+  static final String SESSION_END_ALL =
+      "UPDATE %1$s.session SET ended_at = :now WHERE account_id = :account AND ended_at IS NULL";
   static final String ACCOUNT_RAISE =
       "UPDATE %1$s.account SET highest_level = :level WHERE id = :id AND highest_level < :level";
   static final String PHONE_FIND =

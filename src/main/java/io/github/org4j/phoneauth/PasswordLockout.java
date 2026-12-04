@@ -2,6 +2,7 @@ package io.github.org4j.phoneauth;
 
 import io.github.org4j.error.GeneralException;
 import io.github.org4j.valkey.ValkeyKeys;
+import java.time.Duration;
 
 /** Wrong passwords in a row, per number, and the lockout they lead to. */
 final class PasswordLockout {
@@ -23,7 +24,8 @@ final class PasswordLockout {
             });
   }
 
-  void failed(String phoneNumberHash) {
+  /** Counts a wrong password; whether it locked sign-in. */
+  boolean failed(String phoneNumberHash) {
     var failures =
         valkey.increment(
             PhoneAuthConstants.PASSWORD_FAILURES,
@@ -32,7 +34,13 @@ final class PasswordLockout {
     if (failures >= properties.wrongAllowed()) {
       valkey.increment(PhoneAuthConstants.PASSWORD_LOCK, phoneNumberHash, properties.lockout());
       valkey.reset(PhoneAuthConstants.PASSWORD_FAILURES, phoneNumberHash);
+      return true;
     }
+    return false;
+  }
+
+  Duration lockout() {
+    return properties.lockout();
   }
 
   void succeeded(String phoneNumberHash) {

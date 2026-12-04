@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,29 +44,45 @@ public class PhoneAuthAutoConfiguration {
       ValkeyKeys valkey,
       List<CodeChannel> channels,
       Assurance assurance,
-      ObjectProvider<JsonMapper> json) {
-    var dataSource = beans.getBean(properties.dataSource(), DataSource.class);
-    var transactionManager =
-        beans.getBean(properties.transactionManager(), PlatformTransactionManager.class);
+      ObjectProvider<JsonMapper> json,
+      ApplicationEventPublisher events) {
     var hash = new KeyedHash(properties.hashSecret());
     return new DefaultPhoneAuth(
         otp,
         otpProperties.ttl(),
         channels,
         assurance,
-        new Store(properties.schema(), dataSource, transactionManager),
+        new Store(
+            properties.schema(),
+            dataSource(properties, beans),
+            transactionManager(properties, beans)),
         hash,
         new Passwords(properties.passwords()),
         new PasswordLockout(valkey, properties.passwords()),
         new Tickets(valkey, hash),
-        new Idempotency(
-            properties.schema(),
-            PhoneAuthConstants.REQUEST_TABLE,
-            dataSource,
-            transactionManager,
-            json.getIfAvailable(JsonMapper::shared),
-            properties.requestIdLifetime(),
-            null,
-            Clock.systemUTC()));
+        idempotency(properties, beans, json),
+        events);
+  }
+
+  private static Idempotency idempotency(
+      PhoneAuthProperties properties, BeanFactory beans, ObjectProvider<JsonMapper> json) {
+    return new Idempotency(
+        properties.schema(),
+        PhoneAuthConstants.REQUEST_TABLE,
+        dataSource(properties, beans),
+        transactionManager(properties, beans),
+        json.getIfAvailable(JsonMapper::shared),
+        properties.requestIdLifetime(),
+        null,
+        Clock.systemUTC());
+  }
+
+  private static DataSource dataSource(PhoneAuthProperties properties, BeanFactory beans) {
+    return beans.getBean(properties.dataSource(), DataSource.class);
+  }
+
+  private static PlatformTransactionManager transactionManager(
+      PhoneAuthProperties properties, BeanFactory beans) {
+    return beans.getBean(properties.transactionManager(), PlatformTransactionManager.class);
   }
 }

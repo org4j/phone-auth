@@ -1,11 +1,13 @@
 package io.github.org4j.phoneauth;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
  * Sign-up, sign-in and sign-out by phone. Every refusal is a {@code GeneralException} with a {@link
- * PhoneAuthExceptionStatus}.
+ * PhoneAuthExceptionStatus}; every change, once committed, is published as an event such as {@link
+ * SignedIn}.
  */
 public interface PhoneAuth {
 
@@ -28,6 +30,23 @@ public interface PhoneAuth {
 
   /** Allowed to a session at least as high as the account's highest level. */
   void changePassword(PasswordChange change);
+
+  /**
+   * A new password for an account whose highest level the proof is enough for; a session opens on
+   * this phone, and the account's other sessions stay.
+   */
+  Ticket recoverPassword(Recovery recovery);
+
+  void changeLanguage(UUID accountId, String key, Locale language);
+
+  /**
+   * Closes the account, with a code and the password, from a session at least as high as its
+   * highest level. Its sessions end and its number is free for a new sign-up.
+   */
+  void deleteAccount(Deletion deletion);
+
+  /** Closes the account as {@link #deleteAccount} does, without a code. */
+  void withdrawConsent(UUID accountId, String key);
 
   /** For the token server: spends a ticket shown with the key it was issued for. */
   Claims takeTicket(String ticket, String key);

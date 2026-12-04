@@ -149,6 +149,29 @@ final class Store {
         });
   }
 
+  void setLanguage(UUID accountId, String language) {
+    jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_LANGUAGE))
+        .param("id", accountId)
+        .param("language", language)
+        .update();
+  }
+
+  /** Closes the account and ends its sessions: its number is free for a new sign-up. */
+  void close(UUID accountId) {
+    transaction.executeWithoutResult(
+        status -> {
+          var now = now();
+          jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_CLOSE))
+              .param("id", accountId)
+              .param("now", now)
+              .update();
+          jdbc.sql(sql(PhoneAuthConstants.SESSION_END_ALL))
+              .param("account", accountId)
+              .param("now", now)
+              .update();
+        });
+  }
+
   void setPassword(UUID accountId, String passwordHash) {
     jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_PASSWORD))
         .param("id", accountId)
