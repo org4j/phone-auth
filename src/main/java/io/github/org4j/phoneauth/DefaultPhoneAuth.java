@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +35,8 @@ final class DefaultPhoneAuth implements PhoneAuth {
   private final Tickets tickets;
   private final Idempotency idempotency;
   private final ApplicationEventPublisher events;
+  private final Set<String> testNumbers;
+  private final @Nullable String testCode;
 
   private record Caller(Store.Session session, Store.Account account) {}
 
@@ -48,7 +51,9 @@ final class DefaultPhoneAuth implements PhoneAuth {
       PasswordLockout lockout,
       Tickets tickets,
       Idempotency idempotency,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      Set<String> testNumbers,
+      @Nullable String testCode) {
     this.otp = otp;
     this.codeLifetime = codeLifetime;
     channels.forEach(channel -> this.channels.put(channel.name(), channel));
@@ -60,6 +65,8 @@ final class DefaultPhoneAuth implements PhoneAuth {
     this.tickets = tickets;
     this.idempotency = idempotency;
     this.events = events;
+    this.testNumbers = Set.copyOf(testNumbers);
+    this.testCode = testCode;
   }
 
   // The phone's DPoP key is the client of a request id: these calls come before any token.
@@ -117,7 +124,7 @@ final class DefaultPhoneAuth implements PhoneAuth {
     if (passwords.outdated(account.passwordHash())) {
       store.setPassword(account.id(), passwords.hash(passwords.accepted(signIn.password())));
     }
-    var session = store.signIn(account, signIn.key(), signIn.deviceId(), assurance.level(proof));
+    var session = store.signIn(account, signIn.key(), signIn.deviceId(), level(proof));
     events.publishEvent(signedIn(account, session, signIn.phoneNumber()));
     return tickets.issue(session);
   }
@@ -171,8 +178,7 @@ final class DefaultPhoneAuth implements PhoneAuth {
     }
     store.setPassword(account.id(), passwords.hash(newPassword));
     lockout.succeeded(numberHash);
-    var session =
-        store.signIn(account, recovery.key(), recovery.deviceId(), assurance.level(proof));
+    var session = store.signIn(account, recovery.key(), recovery.deviceId(), level(proof));
     events.publishEvent(new PasswordChanged(account.id(), true));
     events.publishEvent(signedIn(account, session, recovery.phoneNumber()));
     return tickets.issue(session);
@@ -228,6 +234,15 @@ final class DefaultPhoneAuth implements PhoneAuth {
     var otpRequest =
         otpRequest(request.flow(), numberHash, request.key(), request.device().address());
     var sendId = UUID.randomUUID();
+    if (testCode != null && testNumbers.contains(request.phoneNumber())) {
+      return translated(
+              () ->
+                  otp.issue(
+                      otpRequest,
+                      PhoneAuthConstants.TEST_CHANNEL + PhoneAuthConstants.NOTE_SEPARATOR + sendId,
+                      testCode))
+          .expiresAt();
+    }
     var issued =
         translated(
             () ->
@@ -313,6 +328,13 @@ final class DefaultPhoneAuth implements PhoneAuth {
             .account(accountId)
             .orElseThrow(() -> new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID));
     return new Caller(session, account);
+  }
+
+  // A test number never rises above level 1, whatever its code's channel would prove.
+  private int level(Proof proof) {
+    return proof.channel().equals(PhoneAuthConstants.TEST_CHANNEL)
+        ? PhoneAuthConstants.FIRST_LEVEL
+        : assurance.level(proof);
   }
 
   private static void requireLevel(Caller caller) {

@@ -6,8 +6,10 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
+import java.util.Set;
 import org.hibernate.validator.constraints.time.DurationMax;
 import org.hibernate.validator.constraints.time.DurationMin;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
@@ -21,6 +23,8 @@ import org.springframework.validation.annotation.Validated;
  * @param hashSecret the key of the hash that numbers, requests and tickets are kept as
  * @param requestIdLifetime how long a request id answers a repeat with the first answer
  * @param passwords the Argon2id parameters and the lockout of wrong passwords
+ * @param testNumbers numbers that take {@code testCode}, get no message and stay at level 1
+ * @param testCode the code every test number takes
  */
 @Validated
 @ConfigurationProperties(PhoneAuthConstants.PROPERTIES_PREFIX)
@@ -30,7 +34,15 @@ public record PhoneAuthProperties(
     @NotBlank String transactionManager,
     @NotBlank String hashSecret,
     @NotNull @DurationMin(hours = 1) @DefaultValue("24h") Duration requestIdLifetime,
-    @NotNull @Valid @DefaultValue Passwords passwords) {
+    @NotNull @Valid @DefaultValue Passwords passwords,
+    @DefaultValue Set<String> testNumbers,
+    @Nullable String testCode) {
+
+  public PhoneAuthProperties {
+    if (!testNumbers.isEmpty() && (testCode == null || testCode.isBlank())) {
+      throw new IllegalArgumentException(PhoneAuthConstants.TEST_CODE_MISSING);
+    }
+  }
 
   @Override
   public String toString() {

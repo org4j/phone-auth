@@ -69,7 +69,9 @@ public class PhoneAuthAutoConfiguration {
         new PasswordLockout(valkey, properties.passwords()),
         new Tickets(valkey, hash),
         idempotency(properties, beans, json),
-        events);
+        events,
+        properties.testNumbers(),
+        properties.testCode());
   }
 
   private static Idempotency idempotency(

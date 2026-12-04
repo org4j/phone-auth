@@ -302,6 +302,50 @@ class PhoneAuthIT {
         .containsExactly(number);
   }
 
+  @Test
+  void aTestNumberTakesTheTestCodeGetsNothingSentAndStaysAtLevelOne() {
+    var test = "998990000001";
+    var before = taf.sent.size() + sms.sent.size();
+    var signUpCode =
+        new CodeRequest(
+            Flow.SIGN_UP,
+            test,
+            "taf",
+            key,
+            Locale.of("uz"),
+            new Device("Pixel 9", "Android 16", "10.0.0.1"),
+            UUID.randomUUID());
+    auth.requestCode(signUpCode);
+    var signUpStep = auth.verify(new CodeCheck(Flow.SIGN_UP, test, "TEST42", key)).token();
+    auth.signUp(
+        new SignUp(
+            signUpStep,
+            test,
+            PASSWORD,
+            Locale.of("uz"),
+            "personal-data",
+            "2026-12",
+            key,
+            "device",
+            "10.0.0.1",
+            UUID.randomUUID()));
+
+    auth.requestCode(
+        new CodeRequest(
+            Flow.SIGN_IN,
+            test,
+            "taf",
+            key,
+            Locale.of("uz"),
+            new Device("Pixel 9", "Android 16", "10.0.0.1"),
+            UUID.randomUUID()));
+    var signInStep = auth.verify(new CodeCheck(Flow.SIGN_IN, test, "TEST42", key)).token();
+    var ticket = auth.signIn(new SignIn(signInStep, test, PASSWORD, key, "device"));
+
+    assertThat(ticket.level()).isEqualTo(1);
+    assertThat(taf.sent.size() + sms.sent.size()).isEqualTo(before);
+  }
+
   private Deletion deletion(UUID accountId, String password) {
     return new Deletion(
         accountId, key, step(Flow.DELETION, "sms", key), password, UUID.randomUUID());
