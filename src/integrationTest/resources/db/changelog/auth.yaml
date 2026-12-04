@@ -1,0 +1,7 @@
+# An app's changelog: phone-auth's tables and the idempotency table, in its own schema.
+databaseChangeLog:
+  - property: { name: phone-auth.schema, value: auth }
+  - property: { name: idempotency.schema, value: auth }
+  - property: { name: idempotency.table, value: request_key }
+  - include: { file: db/changelog/platform-phone-auth.yaml }
+  - include: { file: db/changelog/platform-idempotency.yaml }

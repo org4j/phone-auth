@@ -1,0 +1,81 @@
+# Errors phone-auth returns: HTTP status, title and message in English, Russian and Uzbek.
+org4j:
+  error:
+    codes:
+      CODE_INVALID:
+        http-code: 400
+        title: code-invalid
+        is-loggable: false
+        message-en: "The code is wrong or expired. Ask for a new one."
+        message-ru: "Код неверный или истёк. Запросите новый."
+        message-uz: "Kod noto‘g‘ri yoki muddati o‘tgan. Yangisini so‘rang."
+      CODE_LOCKED:
+        http-code: 429
+        title: code-locked
+        is-loggable: false
+        message-en: "Too many wrong codes. Wait and try again."
+        message-ru: "Слишком много неверных кодов. Подождите и повторите."
+        message-uz: "Noto‘g‘ri kodlar juda ko‘p. Kutib, qayta urinib ko‘ring."
+      CODE_TOO_SOON:
+        http-code: 429
+        title: code-too-soon
+        is-loggable: false
+        message-en: "A new code can’t be sent yet. Wait and try again."
+        message-ru: "Новый код пока нельзя отправить. Подождите и повторите."
+        message-uz: "Yangi kodni hali yuborib bo‘lmaydi. Kutib, qayta urinib ko‘ring."
+      STEP_INVALID:
+        http-code: 400
+        title: step-invalid
+        is-loggable: false
+        message-en: "This step has ended. Start again with a new code."
+        message-ru: "Этот шаг завершён. Начните заново с нового кода."
+        message-uz: "Bu bosqich tugagan. Yangi kod bilan qaytadan boshlang."
+      PROVIDER_UNAVAILABLE:
+        http-code: 503
+        title: provider-unavailable
+        is-loggable: false
+        message-en: "The service is not available now. Try again later."
+        message-ru: "Сервис сейчас недоступен. Повторите попытку позже."
+        message-uz: "Xizmat hozir mavjud emas. Keyinroq urinib ko‘ring."
+      ACCOUNT_EXISTS:
+        http-code: 409
+        title: account-exists
+        is-loggable: false
+        message-en: "This number already has an account. Sign in instead."
+        message-ru: "У этого номера уже есть аккаунт. Войдите в него."
+        message-uz: "Bu raqamda allaqachon akkaunt bor. Unga kiring."
+      PASSWORD_WEAK:
+        http-code: 422
+        title: password-weak
+        is-loggable: false
+        message-en: "The password must be 8 to 64 characters long."
+        message-ru: "Пароль должен содержать от 8 до 64 символов."
+        message-uz: "Parol 8 tadan 64 tagacha belgidan iborat bo‘lishi kerak."
+      CREDENTIALS_INVALID:
+        http-code: 401
+        title: credentials-invalid
+        is-loggable: false
+        message-en: "The phone number or password is wrong."
+        message-ru: "Неверный номер телефона или пароль."
+        message-uz: "Telefon raqami yoki parol noto‘g‘ri."
+      PASSWORD_LOCKED:
+        http-code: 429
+        title: password-locked
+        is-loggable: false
+        message-en: "Too many wrong passwords. Wait and try again."
+        message-ru: "Слишком много неверных паролей. Подождите и повторите."
+        message-uz: "Noto‘g‘ri parollar juda ko‘p. Kutib, qayta urinib ko‘ring."
+      SESSION_INVALID:
+        http-code: 401
+        title: session-invalid
+        is-loggable: false
+        message-en: "The session has ended. Sign in again."
+        message-ru: "Сеанс завершён. Войдите снова."
+        message-uz: "Seans tugadi. Qaytadan kiring."
+      LEVEL_TOO_LOW:
+        http-code: 403
+        title: level-too-low
+        is-loggable: false
+        message-en: "This needs a session of a higher level. Sign in again in a way that proves more."
+        message-ru: "Для этого нужен сеанс более высокого уровня. Войдите снова способом, который подтверждает больше."
+        message-uz: "Buning uchun yuqoriroq darajadagi seans kerak. Ko‘proq tasdiqlaydigan usulda qaytadan kiring."

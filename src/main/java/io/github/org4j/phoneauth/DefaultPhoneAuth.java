@@ -1,0 +1,288 @@
+package io.github.org4j.phoneauth;
+
+import io.github.org4j.error.ErrorExceptionStatus;
+import io.github.org4j.error.GeneralException;
+import io.github.org4j.idempotency.Idempotency;
+import io.github.org4j.otp.OtpExceptionStatus;
+import io.github.org4j.otp.OtpRequest;
+import io.github.org4j.otp.OtpService;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Supplier;
+import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
+
+@Slf4j
+final class DefaultPhoneAuth implements PhoneAuth {
+
+  private final OtpService otp;
+  private final Duration codeLifetime;
+  private final Map<String, CodeChannel> channels = new HashMap<>();
+  private final Assurance assurance;
+  private final Store store;
+  private final KeyedHash hash;
+  private final Passwords passwords;
+  private final PasswordLockout lockout;
+  private final Tickets tickets;
+  private final Idempotency idempotency;
+
+  DefaultPhoneAuth(
+      OtpService otp,
+      Duration codeLifetime,
+      List<CodeChannel> channels,
+      Assurance assurance,
+      Store store,
+      KeyedHash hash,
+      Passwords passwords,
+      PasswordLockout lockout,
+      Tickets tickets,
+      Idempotency idempotency) {
+    this.otp = otp;
+    this.codeLifetime = codeLifetime;
+    channels.forEach(channel -> this.channels.put(channel.name(), channel));
+    this.assurance = assurance;
+    this.store = store;
+    this.hash = hash;
+    this.passwords = passwords;
+    this.lockout = lockout;
+    this.tickets = tickets;
+    this.idempotency = idempotency;
+  }
+
+  // The phone's DPoP key is the client of a request id: these calls come before any token.
+  @Override
+  public Instant requestCode(CodeRequest request) {
+    var channel = channels.get(request.channel());
+    if (channel == null) {
+      throw new GeneralException(ErrorExceptionStatus.INTERNAL_ERROR);
+    }
+    var numberHash = hash.of(request.phoneNumber());
+    return Objects.requireNonNull(
+        idempotency
+            .execute(
+                request.key(),
+                request.requestId().toString(),
+                requestHash(
+                    PhoneAuthConstants.REQUEST_CODE, request.flow(), numberHash, request.channel()),
+                Instant.class,
+                () -> send(channel, request, numberHash))
+            .response());
+  }
+
+  @Override
+  public Step verify(CodeCheck check) {
+    var numberHash = hash.of(check.phoneNumber());
+    var step =
+        translated(
+            () ->
+                otp.verifyForStep(
+                    otpRequest(check.flow(), numberHash, check.key(), null), check.code()));
+    return new Step(step.token(), step.expiresAt(), store.hasAccount(numberHash));
+  }
+
+  @Override
+  public void signUp(SignUp signUp) {
+    var numberHash = hash.of(signUp.phoneNumber());
+    idempotency.run(
+        signUp.key(),
+        signUp.requestId().toString(),
+        requestHash(PhoneAuthConstants.SIGN_UP, Flow.SIGN_UP, numberHash, ""),
+        () -> open(signUp, numberHash));
+  }
+
+  @Override
+  public Ticket signIn(SignIn signIn) {
+    var numberHash = hash.of(signIn.phoneNumber());
+    lockout.refuseWhileLocked(numberHash);
+    var proof = takeStep(Flow.SIGN_IN, numberHash, signIn.key(), signIn.stepToken());
+    var account = checked(numberHash, signIn.password());
+    var session = store.signIn(account, signIn.key(), signIn.deviceId(), assurance.level(proof));
+    return tickets.issue(session);
+  }
+
+  @Override
+  public void signOut(UUID accountId, String key) {
+    store.endSession(accountId, key);
+  }
+
+  // The level, the lockout and the new password are checked before the step token is spent; a
+  // wrong current password is spent with it, and counts toward the lockout.
+  @Override
+  public void changePassword(PasswordChange change) {
+    var session =
+        store
+            .openSession(change.accountId(), change.key())
+            .orElseThrow(() -> new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID));
+    var account =
+        store
+            .account(change.accountId())
+            .orElseThrow(() -> new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID));
+    var numberHash = account.phoneNumberHash();
+    idempotency.run(
+        change.key(),
+        change.requestId().toString(),
+        requestHash(PhoneAuthConstants.CHANGE_PASSWORD, Flow.PASSWORD_CHANGE, numberHash, ""),
+        () -> {
+          if (session.level() < account.highestLevel()) {
+            throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
+          }
+          lockout.refuseWhileLocked(numberHash);
+          var newPassword = passwords.accepted(change.newPassword());
+          takeStep(Flow.PASSWORD_CHANGE, numberHash, change.key(), change.stepToken());
+          if (!passwords.matches(change.currentPassword(), account.passwordHash())) {
+            lockout.failed(numberHash);
+            throw new GeneralException(PhoneAuthExceptionStatus.CREDENTIALS_INVALID);
+          }
+          lockout.succeeded(numberHash);
+          store.changePassword(
+              account.id(), passwords.hash(newPassword), change.key(), change.endOtherSessions());
+        });
+  }
+
+  @Override
+  public Claims takeTicket(String ticket, String key) {
+    return claims(openSession(tickets.take(ticket, key), key));
+  }
+
+  @Override
+  public Claims checkRefresh(UUID accountId, UUID sessionId, String key) {
+    var session = openSession(sessionId, key);
+    if (!session.accountId().equals(accountId)) {
+      throw new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID);
+    }
+    return claims(session);
+  }
+
+  private Instant send(CodeChannel channel, CodeRequest request, String numberHash) {
+    var otpRequest =
+        otpRequest(request.flow(), numberHash, request.key(), request.device().address());
+    var sendId = UUID.randomUUID();
+    var issued =
+        translated(
+            () ->
+                otp.issue(otpRequest, channel.name() + PhoneAuthConstants.NOTE_SEPARATOR + sendId));
+    try {
+      channel.send(
+          new Code(
+              request.flow(),
+              request.phoneNumber(),
+              issued.code(),
+              codeLifetime,
+              request.language(),
+              request.device(),
+              sendId));
+    } catch (GeneralException e) {
+      otp.withdraw(otpRequest);
+      throw e;
+    } catch (RuntimeException e) {
+      log.warn(
+          PhoneAuthConstants.LOG_NOT_SENT,
+          channel.name(),
+          request.flow(),
+          e.getClass().getSimpleName());
+      otp.withdraw(otpRequest);
+      throw new GeneralException(PhoneAuthExceptionStatus.PROVIDER_UNAVAILABLE);
+    }
+    return issued.expiresAt();
+  }
+
+  // The number and the password are checked before the step token is spent, so a refused
+  // sign-up can be corrected and sent again with the same token.
+  private void open(SignUp signUp, String numberHash) {
+    var password = passwords.accepted(signUp.password());
+    if (store.hasAccount(numberHash)) {
+      throw new GeneralException(PhoneAuthExceptionStatus.ACCOUNT_EXISTS);
+    }
+    takeStep(Flow.SIGN_UP, numberHash, signUp.key(), signUp.stepToken());
+    var account =
+        new Store.Account(
+            UUID.randomUUID(),
+            numberHash,
+            passwords.hash(password),
+            signUp.language().toLanguageTag(),
+            PhoneAuthConstants.FIRST_LEVEL);
+    try {
+      store.open(
+          account,
+          signUp.key(),
+          signUp.deviceId(),
+          signUp.consentKind(),
+          signUp.consentVersion(),
+          signUp.address());
+    } catch (DataIntegrityViolationException e) {
+      throw new GeneralException(PhoneAuthExceptionStatus.ACCOUNT_EXISTS);
+    }
+  }
+
+  private Store.Account checked(String numberHash, String password) {
+    var account = store.account(numberHash).orElse(null);
+    if (account == null) {
+      passwords.spendTimeOf(password);
+    }
+    if (account == null || !passwords.matches(password, account.passwordHash())) {
+      lockout.failed(numberHash);
+      throw new GeneralException(PhoneAuthExceptionStatus.CREDENTIALS_INVALID);
+    }
+    lockout.succeeded(numberHash);
+    if (passwords.outdated(account.passwordHash())) {
+      store.setPassword(account.id(), passwords.hash(passwords.accepted(password)));
+    }
+    return account;
+  }
+
+  private Proof takeStep(Flow flow, String numberHash, String key, String token) {
+    var note =
+        Objects.requireNonNull(
+            translated(() -> otp.spendStep(otpRequest(flow, numberHash, key, null), token)).note());
+    var at = note.lastIndexOf(PhoneAuthConstants.NOTE_SEPARATOR);
+    return new Proof(note.substring(0, at), UUID.fromString(note.substring(at + 1)));
+  }
+
+  private Store.Session openSession(UUID sessionId, String key) {
+    return store
+        .openSession(sessionId)
+        .filter(session -> session.key().equals(key))
+        .orElseThrow(() -> new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID));
+  }
+
+  private String requestHash(String operation, Flow flow, String numberHash, String detail) {
+    return hash.of(
+        String.join(PhoneAuthConstants.SEPARATOR, operation, flow.name(), numberHash, detail));
+  }
+
+  private static Claims claims(Store.Session session) {
+    return new Claims(session.accountId(), session.phoneId(), session.id(), session.level());
+  }
+
+  private static OtpRequest otpRequest(
+      Flow flow, String numberHash, String key, @Nullable String address) {
+    return new OtpRequest(flow.name(), numberHash, key, address);
+  }
+
+  private static <T> T translated(Supplier<T> call) {
+    try {
+      return call.get();
+    } catch (GeneralException e) {
+      if (!(e.getStatus() instanceof OtpExceptionStatus status)) {
+        throw e;
+      }
+      var translated =
+          switch (status) {
+            case OTP_EXPIRED, OTP_INVALID -> PhoneAuthExceptionStatus.CODE_INVALID;
+            case OTP_ATTEMPTS_EXCEEDED -> PhoneAuthExceptionStatus.CODE_LOCKED;
+            case OTP_SEND_LIMIT, OTP_RESEND_TOO_EARLY -> PhoneAuthExceptionStatus.CODE_TOO_SOON;
+            case OTP_UNAVAILABLE -> PhoneAuthExceptionStatus.PROVIDER_UNAVAILABLE;
+            case OTP_STEP_INVALID -> PhoneAuthExceptionStatus.STEP_INVALID;
+          };
+      var answer = new GeneralException(translated);
+      var wait = e.getRetryAfter();
+      throw wait == null ? answer : answer.retryAfter(wait);
+    }
+  }
+}

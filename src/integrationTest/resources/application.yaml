@@ -1,0 +1,29 @@
+# The app the integration tests start: its own schema, Valkey and codes, as a real app sets them.
+org4j:
+  valkey:
+    service: auth
+  otp:
+    secret: test
+    key-prefix: auth:otp
+    length: 6
+    ttl: 59s
+    max-attempts: 3
+    lockout: 15m
+    send-window: 24h
+    max-sends: 100
+    resend-after: 0s
+    step-ttl: 5m
+  phone-auth:
+    schema: auth
+    data-source: authDataSource
+    transaction-manager: authTransactionManager
+    hash-secret: test
+    passwords:
+      wrong-allowed: 3
+
+# The app's schema has no repositories: none to look for under a default entity manager.
+spring:
+  data:
+    jpa:
+      repositories:
+        enabled: false

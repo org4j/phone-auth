@@ -1,0 +1,74 @@
+# phone-auth's tables, in the app's schema: the app's changelog sets phone-auth.schema and includes
+# this file, and includes db/changelog/platform-idempotency.yaml with the table request_key.
+databaseChangeLog:
+  - changeSet:
+      id: phone-auth-001-tables
+      author: phone-auth
+      changes:
+        - createTable:
+            schemaName: ${phone-auth.schema}
+            tableName: account
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column: { name: phone_number_hash, type: varchar(64), constraints: { nullable: false }, remarks: Keyed hash of the number }
+              - column: { name: password_hash, type: varchar(256), constraints: { nullable: false }, remarks: "Argon2id, with its parameters" }
+              - column: { name: language, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: highest_level, type: smallint, constraints: { nullable: false }, remarks: The highest level ever reached }
+              - column: { name: created_at, type: timestamptz, constraints: { nullable: false } }
+              - column: { name: closed_at, type: timestamptz }
+        - sql:
+            comment: At most one open account per number
+            sql: create unique index uq_account_open_number on ${phone-auth.schema}.account (phone_number_hash) where closed_at is null
+        - createTable:
+            schemaName: ${phone-auth.schema}
+            tableName: phone
+            remarks: One account on one physical phone, known by its DPoP key
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column:
+                  name: account_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_phone_account, referencedTableSchemaName: "${phone-auth.schema}", referencedTableName: account, referencedColumnNames: id }
+              - column: { name: key_thumbprint, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: device_id, type: varchar(128), constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            schemaName: ${phone-auth.schema}
+            tableName: phone
+            columnNames: account_id, key_thumbprint
+            constraintName: uq_phone_account_key
+        - createTable:
+            schemaName: ${phone-auth.schema}
+            tableName: consent
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column:
+                  name: account_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_consent_account, referencedTableSchemaName: "${phone-auth.schema}", referencedTableName: account, referencedColumnNames: id }
+              - column: { name: kind, type: varchar(32), constraints: { nullable: false } }
+              - column: { name: text_version, type: varchar(32), constraints: { nullable: false } }
+              - column: { name: device_id, type: varchar(128), constraints: { nullable: false } }
+              - column: { name: network_address, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, constraints: { nullable: false } }
+        - createTable:
+            schemaName: ${phone-auth.schema}
+            tableName: session
+            remarks: A signed-in phone; the token server keeps the tokens
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column:
+                  name: account_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_session_account, referencedTableSchemaName: "${phone-auth.schema}", referencedTableName: account, referencedColumnNames: id }
+              - column:
+                  name: phone_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_session_phone, referencedTableSchemaName: "${phone-auth.schema}", referencedTableName: phone, referencedColumnNames: id }
+              - column: { name: key_thumbprint, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: level, type: smallint, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, constraints: { nullable: false } }
+              - column: { name: ended_at, type: timestamptz }
+        - sql:
+            comment: One open session per phone, of any account
+            sql: create unique index uq_session_open_key on ${phone-auth.schema}.session (key_thumbprint) where ended_at is null
