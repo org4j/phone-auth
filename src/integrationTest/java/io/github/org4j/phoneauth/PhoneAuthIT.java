@@ -5,6 +5,25 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.org4j.error.GeneralException;
 import io.github.org4j.phoneauth.TestApp.Recording;
+import io.github.org4j.phoneauth.enums.Closure;
+import io.github.org4j.phoneauth.enums.Flow;
+import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
+import io.github.org4j.phoneauth.event.AccountClosed;
+import io.github.org4j.phoneauth.event.AccountOpened;
+import io.github.org4j.phoneauth.event.PasswordChanged;
+import io.github.org4j.phoneauth.event.SignInLocked;
+import io.github.org4j.phoneauth.event.SignedIn;
+import io.github.org4j.phoneauth.event.SignedOut;
+import io.github.org4j.phoneauth.model.CodeCheck;
+import io.github.org4j.phoneauth.model.CodeRequest;
+import io.github.org4j.phoneauth.model.Deletion;
+import io.github.org4j.phoneauth.model.Device;
+import io.github.org4j.phoneauth.model.PasswordChange;
+import io.github.org4j.phoneauth.model.Recovery;
+import io.github.org4j.phoneauth.model.SignIn;
+import io.github.org4j.phoneauth.model.SignUp;
+import io.github.org4j.phoneauth.model.Ticket;
+import io.github.org4j.phoneauth.service.PhoneAuth;
 import java.sql.DriverManager;
 import java.time.Instant;
 import java.util.Locale;
@@ -300,6 +319,50 @@ class PhoneAuthIT {
     assertThat(events.stream(SignInLocked.class))
         .extracting(SignInLocked::phoneNumber)
         .containsExactly(number);
+  }
+
+  @Test
+  void aTestNumberTakesTheTestCodeGetsNothingSentAndStaysAtLevelOne() {
+    var test = "998990000001";
+    var before = taf.sent.size() + sms.sent.size();
+    var signUpCode =
+        new CodeRequest(
+            Flow.SIGN_UP,
+            test,
+            "taf",
+            key,
+            Locale.of("uz"),
+            new Device("Pixel 9", "Android 16", "10.0.0.1"),
+            UUID.randomUUID());
+    auth.requestCode(signUpCode);
+    var signUpStep = auth.verify(new CodeCheck(Flow.SIGN_UP, test, "TEST42", key)).token();
+    auth.signUp(
+        new SignUp(
+            signUpStep,
+            test,
+            PASSWORD,
+            Locale.of("uz"),
+            "personal-data",
+            "2026-12",
+            key,
+            "device",
+            "10.0.0.1",
+            UUID.randomUUID()));
+
+    auth.requestCode(
+        new CodeRequest(
+            Flow.SIGN_IN,
+            test,
+            "taf",
+            key,
+            Locale.of("uz"),
+            new Device("Pixel 9", "Android 16", "10.0.0.1"),
+            UUID.randomUUID()));
+    var signInStep = auth.verify(new CodeCheck(Flow.SIGN_IN, test, "TEST42", key)).token();
+    var ticket = auth.signIn(new SignIn(signInStep, test, PASSWORD, key, "device"));
+
+    assertThat(ticket.level()).isEqualTo(1);
+    assertThat(taf.sent.size() + sms.sent.size()).isEqualTo(before);
   }
 
   private Deletion deletion(UUID accountId, String password) {

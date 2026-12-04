@@ -20,6 +20,8 @@ org4j:
     hash-secret: test
     passwords:
       wrong-allowed: 3
+    test-numbers: ["998990000001"]
+    test-code: TEST42
 
 # The app's schema has no repositories: none to look for under a default entity manager.
 spring:

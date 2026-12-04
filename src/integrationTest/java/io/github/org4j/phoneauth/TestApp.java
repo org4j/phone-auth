@@ -1,6 +1,9 @@
 package io.github.org4j.phoneauth;
 
 import io.github.org4j.persistence.EnableModulePersistence;
+import io.github.org4j.phoneauth.model.Code;
+import io.github.org4j.phoneauth.service.Assurance;
+import io.github.org4j.phoneauth.service.CodeChannel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
