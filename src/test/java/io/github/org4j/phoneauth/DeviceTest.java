@@ -2,6 +2,7 @@ package io.github.org4j.phoneauth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.org4j.phoneauth.model.Device;
 import org.junit.jupiter.api.Test;
 
 class DeviceTest {
