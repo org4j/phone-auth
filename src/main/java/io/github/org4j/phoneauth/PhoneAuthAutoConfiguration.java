@@ -34,6 +34,14 @@ public class PhoneAuthAutoConfiguration {
     return proof -> PhoneAuthConstants.FIRST_LEVEL;
   }
 
+  // The idempotency table's own instance, not a bean: an app may have its own Idempotency beans.
+  @Bean
+  @ConditionalOnMissingBean
+  RequestIdPurge phoneAuthRequestIdPurge(
+      PhoneAuthProperties properties, BeanFactory beans, ObjectProvider<JsonMapper> json) {
+    return new RequestIdPurge(idempotency(properties, beans, json), properties.requestIdLifetime());
+  }
+
   @Bean
   @ConditionalOnMissingBean
   PhoneAuth phoneAuth(

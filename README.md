@@ -43,4 +43,5 @@ The app links its own data to the account's id.
 
 Published once each change has committed: `AccountOpened`, `SignedIn`, `SignedOut`,
 `PasswordChanged`, `SignInLocked` and `AccountClosed`. The app sends its own messages from them,
-such as an alert after a sign-in.
+such as an alert after a sign-in. With scheduling on (`@EnableScheduling`), request ids older than
+their lifetime are forgotten every hour.

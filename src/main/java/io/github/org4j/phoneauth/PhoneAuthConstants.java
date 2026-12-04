@@ -33,6 +33,7 @@ public final class PhoneAuthConstants {
   static final String SIGN_UP = "signUp";
   static final String CHANGE_PASSWORD = "changePassword";
   static final String DELETE_ACCOUNT = "deleteAccount";
+  static final String PURGE_EVERY = "PT1H";
 
   static final String ACCOUNT_COLUMNS =
       "id, phone_number_hash, password_hash, language, highest_level";
