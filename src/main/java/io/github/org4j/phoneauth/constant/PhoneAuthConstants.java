@@ -47,6 +47,8 @@ public final class PhoneAuthConstants {
           + ACCOUNT_COLUMNS
           + " FROM %1$s.account"
           + " WHERE phone_number_hash = :hash AND closed_at IS NULL";
+  public static final String ACCOUNT_IDS_BY_HASH =
+      "SELECT id FROM %1$s.account WHERE phone_number_hash = :hash ORDER BY created_at DESC";
   public static final String ACCOUNT_OPEN_BY_ID =
       "SELECT " + ACCOUNT_COLUMNS + " FROM %1$s.account WHERE id = :id AND closed_at IS NULL";
   public static final String ACCOUNT_INSERT =

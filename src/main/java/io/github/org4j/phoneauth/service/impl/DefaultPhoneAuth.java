@@ -236,6 +236,11 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   }
 
   @Override
+  public List<UUID> accountIds(String phoneNumber) {
+    return store.accountIds(hash.of(phoneNumber));
+  }
+
+  @Override
   public void withdrawConsent(UUID accountId, String key) {
     requireLevel(caller(accountId, key));
     store.close(accountId);

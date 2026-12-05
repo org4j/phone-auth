@@ -1,5 +1,3 @@
-// Sign-up, sign-in and sign-out by phone for any module: one-time codes, passwords, DPoP-bound
-// sessions and tickets for a token server, behind one interface (README.md).
 plugins {
     alias(libs.plugins.conventions.library)
     alias(libs.plugins.conventions.integration.test)
@@ -7,22 +5,22 @@ plugins {
 
 dependencies {
     api platform(libs.spring.boot.bom)
-    runtimeOnly libs.config // loads the files in META-INF/spring/…LibraryDefaults.imports
+    runtimeOnly libs.config
     api libs.error
-    implementation libs.otp // codes and step tokens, in Valkey
-    implementation libs.valkey // the password lockout and the tickets
-    implementation libs.idempotency // one answer per request id
-    implementation libs.spring.jdbc // the accounts, phones and sessions, in the app's schema
+    implementation libs.otp
+    implementation libs.valkey
+    implementation libs.idempotency
+    implementation libs.spring.jdbc
     implementation libs.jackson3.databind
 
-    implementation libs.spring.security.crypto // Argon2id
+    implementation libs.spring.security.crypto
     implementation libs.bcprov
     implementation libs.spring.boot.autoconfigure
-    implementation libs.starter.validation // the properties are checked at startup
+    implementation libs.starter.validation
 
     testImplementation testFixtures(libs.error)
 
-    integrationTestImplementation libs.persistence // the app's own schema, as an app builds it
+    integrationTestImplementation libs.persistence
     integrationTestRuntimeOnly libs.postgresql
     integrationTestImplementation libs.testcontainers.core
     integrationTestImplementation libs.testcontainers.junit

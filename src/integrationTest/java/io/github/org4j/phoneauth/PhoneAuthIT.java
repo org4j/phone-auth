@@ -296,6 +296,18 @@ class PhoneAuthIT {
   }
 
   @Test
+  void theNumberFindsEveryAccountOpenedWithIt() {
+    signUp();
+    var first = auth.takeTicket(signIn("sms", key).value(), key).accountId();
+    auth.withdrawConsent(first, key);
+    signUp();
+    var second = auth.takeTicket(signIn("sms", key).value(), key).accountId();
+
+    assertThat(auth.accountIds(number)).containsExactly(second, first);
+    assertThat(auth.accountIds("998000000000")).isEmpty();
+  }
+
+  @Test
   void eachChangeIsPublished() {
     signUp();
     var claims = auth.takeTicket(signIn("sms", key).value(), key);

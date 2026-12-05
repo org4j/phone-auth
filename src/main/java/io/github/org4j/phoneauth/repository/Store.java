@@ -3,6 +3,7 @@ package io.github.org4j.phoneauth.repository;
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -41,6 +42,13 @@ public final class Store {
         .param("hash", phoneNumberHash)
         .query(Account.class)
         .optional();
+  }
+
+  public List<UUID> accountIds(String phoneNumberHash) {
+    return jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_IDS_BY_HASH))
+        .param("hash", phoneNumberHash)
+        .query((row, n) -> row.getObject("id", UUID.class))
+        .list();
   }
 
   public Optional<Account> account(UUID id) {
