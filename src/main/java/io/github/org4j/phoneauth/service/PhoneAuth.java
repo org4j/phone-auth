@@ -11,6 +11,7 @@ import io.github.org4j.phoneauth.model.SignUp;
 import io.github.org4j.phoneauth.model.Step;
 import io.github.org4j.phoneauth.model.Ticket;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -48,6 +49,12 @@ public interface PhoneAuth {
   Ticket recoverPassword(Recovery recovery);
 
   void changeLanguage(UUID accountId, String key, Locale language);
+
+  /**
+   * Every account opened with this number, open or closed, newest first: found by the number's
+   * keyed hash, as staff find a customer by the number they are told.
+   */
+  List<UUID> accountIds(String phoneNumber);
 
   /**
    * Closes the account, with a code and the password, from a session at least as high as its
