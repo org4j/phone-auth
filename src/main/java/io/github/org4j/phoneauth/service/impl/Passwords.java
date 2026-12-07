@@ -26,8 +26,8 @@ public final class Passwords {
   // Length counts Unicode characters after NFC, so the same password typed on any keyboard is
   // the same password.
   String accepted(String password) {
-    var normalized = Normalizer.normalize(password, Normalizer.Form.NFC);
-    var length = normalized.codePointCount(0, normalized.length());
+    String normalized = Normalizer.normalize(password, Normalizer.Form.NFC);
+    int length = normalized.codePointCount(0, normalized.length());
     if (length < PhoneAuthConstants.PASSWORD_MIN_LENGTH
         || length > PhoneAuthConstants.PASSWORD_MAX_LENGTH) {
       throw new GeneralException(PhoneAuthExceptionStatus.PASSWORD_WEAK);

@@ -67,7 +67,7 @@ public final class Store {
       String address) {
     transaction.executeWithoutResult(
         status -> {
-          var now = now();
+          Timestamp now = now();
           jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_INSERT))
               .param("id", account.id())
               .param("hash", account.phoneNumberHash())
@@ -93,8 +93,8 @@ public final class Store {
   public Session signIn(Account account, String key, String deviceId, int level) {
     return transaction.execute(
         status -> {
-          var now = now();
-          var phone =
+          Timestamp now = now();
+          UUID phone =
               jdbc.sql(sql(PhoneAuthConstants.PHONE_FIND))
                   .param("account", account.id())
                   .param("key", key)
@@ -105,7 +105,7 @@ public final class Store {
               .param("key", key)
               .param("now", now)
               .update();
-          var session = new Session(UUID.randomUUID(), account.id(), phone, key, level);
+          Session session = new Session(UUID.randomUUID(), account.id(), phone, key, level);
           jdbc.sql(sql(PhoneAuthConstants.SESSION_INSERT))
               .param("id", session.id())
               .param("account", account.id())
@@ -170,7 +170,7 @@ public final class Store {
   public void close(UUID accountId) {
     transaction.executeWithoutResult(
         status -> {
-          var now = now();
+          Timestamp now = now();
           jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_CLOSE))
               .param("id", accountId)
               .param("now", now)
@@ -190,7 +190,7 @@ public final class Store {
   }
 
   private UUID addPhone(UUID accountId, String key, String deviceId, Timestamp now) {
-    var id = UUID.randomUUID();
+    UUID id = UUID.randomUUID();
     jdbc.sql(sql(PhoneAuthConstants.PHONE_INSERT))
         .param("id", id)
         .param("account", accountId)

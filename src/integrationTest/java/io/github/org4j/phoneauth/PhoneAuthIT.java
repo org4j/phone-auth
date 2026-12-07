@@ -14,6 +14,8 @@ import io.github.org4j.phoneauth.event.PasswordChanged;
 import io.github.org4j.phoneauth.event.SignInLocked;
 import io.github.org4j.phoneauth.event.SignedIn;
 import io.github.org4j.phoneauth.event.SignedOut;
+import io.github.org4j.phoneauth.model.Claims;
+import io.github.org4j.phoneauth.model.Code;
 import io.github.org4j.phoneauth.model.CodeCheck;
 import io.github.org4j.phoneauth.model.CodeRequest;
 import io.github.org4j.phoneauth.model.Deletion;
@@ -25,6 +27,7 @@ import io.github.org4j.phoneauth.model.SignIn;
 import io.github.org4j.phoneauth.model.SignUp;
 import io.github.org4j.phoneauth.model.Ticket;
 import io.github.org4j.phoneauth.service.PhoneAuth;
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Instant;
 import java.util.Locale;
@@ -61,7 +64,7 @@ class PhoneAuthIT {
   static {
     POSTGRES.start();
     VALKEY.start();
-    try (var connection =
+    try (Connection connection =
         DriverManager.getConnection(
             POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())) {
       connection.createStatement().execute("CREATE SCHEMA auth");
@@ -94,8 +97,8 @@ class PhoneAuthIT {
 
   @Test
   void aCodeGoesOnlyThroughTheChannelItNames() {
-    var before = strong.sent.size();
-    var expiresAt = auth.requestCode(code(Flow.SIGN_UP, "basic", key));
+    int before = strong.sent.size();
+    Instant expiresAt = auth.requestCode(code(Flow.SIGN_UP, "basic", key));
 
     assertThat(expiresAt).isAfter(Instant.now());
     assertThat(basic.last().phoneNumber()).isEqualTo(number);
@@ -118,9 +121,9 @@ class PhoneAuthIT {
   @Test
   void aSignUpThenASignInGiveATicketForTheSessionsClaims() {
     signUp();
-    var ticket = signIn("basic", key);
+    Ticket ticket = signIn("basic", key);
 
-    var claims = auth.takeTicket(ticket.value(), key);
+    Claims claims = auth.takeTicket(ticket.value(), key);
 
     assertThat(ticket.level()).isEqualTo(1);
     assertThat(claims.level()).isEqualTo(1);
@@ -131,7 +134,7 @@ class PhoneAuthIT {
   @Test
   void aTicketWorksOnceAndOnlyWithItsKey() {
     signUp();
-    var ticket = signIn("basic", key);
+    Ticket ticket = signIn("basic", key);
 
     refused(
         PhoneAuthExceptionStatus.SESSION_INVALID, () -> auth.takeTicket(ticket.value(), "other"));
@@ -140,12 +143,12 @@ class PhoneAuthIT {
 
   @Test
   void aRefusedSignUpKeepsItsStepTokenAndARepeatOpensOneAccount() {
-    var token = step(Flow.SIGN_UP, "basic", key);
+    String token = step(Flow.SIGN_UP, "basic", key);
     refused(
         PhoneAuthExceptionStatus.PASSWORD_WEAK,
         () -> auth.signUp(signUp(token, "short", UUID.randomUUID())));
 
-    var requestId = UUID.randomUUID();
+    UUID requestId = UUID.randomUUID();
     auth.signUp(signUp(token, PASSWORD, requestId));
     auth.signUp(signUp(token, PASSWORD, requestId));
 
@@ -157,7 +160,7 @@ class PhoneAuthIT {
 
   @Test
   void aSignUpTheAssuranceRefusesOpensNoAccount() {
-    var token = step(Flow.SIGN_UP, "strong", key);
+    String token = step(Flow.SIGN_UP, "strong", key);
     refused(
         PhoneAuthExceptionStatus.LEVEL_TOO_LOW,
         () -> auth.signUp(signUp(token, PASSWORD, UUID.randomUUID())));
@@ -169,7 +172,7 @@ class PhoneAuthIT {
   void aProofTheAppCheckedFurtherRecoversAnAccountItsCodeAloneCouldNot() {
     signUp();
     auth.takeTicket(signIn("strong", key).value(), key);
-    var proof = auth.takeStep(Flow.RECOVERY, number, key, step(Flow.RECOVERY, "basic", key));
+    Proof proof = auth.takeStep(Flow.RECOVERY, number, key, step(Flow.RECOVERY, "basic", key));
     refused(
         PhoneAuthExceptionStatus.STEP_INVALID,
         () -> auth.takeStep(Flow.RECOVERY, number, key, "spent"));
@@ -177,7 +180,7 @@ class PhoneAuthIT {
     refused(
         PhoneAuthExceptionStatus.LEVEL_TOO_LOW,
         () -> auth.recoverPassword(recovery("a new passphrase"), proof));
-    var ticket =
+    Ticket ticket =
         auth.recoverPassword(recovery("a new passphrase"), new Proof("strong", proof.sendId()));
 
     assertThat(ticket.level()).isEqualTo(2);
@@ -186,7 +189,7 @@ class PhoneAuthIT {
   @Test
   void aWrongPasswordAndAnUnknownNumberGetTheSameAnswerAndWrongOnesLock() {
     signUp();
-    for (var i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; i++) {
       refused(
           PhoneAuthExceptionStatus.CREDENTIALS_INVALID,
           () -> auth.signIn(signIn(step(Flow.SIGN_IN, "basic", key), "not the password", key)));
@@ -202,9 +205,9 @@ class PhoneAuthIT {
     signUp();
     assertThat(signIn("strong", key).level()).isEqualTo(2);
 
-    var other = UUID.randomUUID().toString();
-    var ticket = signIn("basic", other);
-    var claims = auth.takeTicket(ticket.value(), other);
+    String other = UUID.randomUUID().toString();
+    Ticket ticket = signIn("basic", other);
+    Claims claims = auth.takeTicket(ticket.value(), other);
 
     assertThat(ticket.level()).isEqualTo(1);
     refused(
@@ -217,7 +220,7 @@ class PhoneAuthIT {
   @Test
   void aLevelTwoAccountChangesItsPasswordOnlyWithACodeThatProvesLevelTwo() {
     signUp();
-    var claims = auth.takeTicket(signIn("strong", key).value(), key);
+    Claims claims = auth.takeTicket(signIn("strong", key).value(), key);
 
     refused(
         PhoneAuthExceptionStatus.LEVEL_TOO_LOW,
@@ -233,9 +236,9 @@ class PhoneAuthIT {
   @Test
   void aPasswordChangeEndsOtherSessionsOnlyWhenAsked() {
     signUp();
-    var claims = auth.takeTicket(signIn("basic", key).value(), key);
-    var other = UUID.randomUUID().toString();
-    var otherClaims = auth.takeTicket(signIn("basic", other).value(), other);
+    Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
+    String other = UUID.randomUUID().toString();
+    Claims otherClaims = auth.takeTicket(signIn("basic", other).value(), other);
 
     auth.changePassword(change(claims.accountId(), key, PASSWORD, "a new passphrase", false));
     assertThat(auth.checkRefresh(otherClaims.accountId(), otherClaims.sessionId(), other))
@@ -251,7 +254,7 @@ class PhoneAuthIT {
   @Test
   void aSignOutEndsThePhonesSession() {
     signUp();
-    var claims = auth.takeTicket(signIn("basic", key).value(), key);
+    Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
 
     auth.signOut(claims.accountId(), key);
 
@@ -263,9 +266,9 @@ class PhoneAuthIT {
   @Test
   void aRecoverySetsTheNewPasswordAndSignsThisPhoneIn() {
     signUp();
-    var other = UUID.randomUUID().toString();
+    String other = UUID.randomUUID().toString();
 
-    var ticket =
+    Ticket ticket =
         auth.recoverPassword(
             new Recovery(
                 step(Flow.RECOVERY, "basic", other), number, "a new passphrase", other, "d"));
@@ -295,7 +298,7 @@ class PhoneAuthIT {
   @Test
   void theLanguageChanges() {
     signUp();
-    var claims = auth.takeTicket(signIn("basic", key).value(), key);
+    Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
 
     auth.changeLanguage(claims.accountId(), key, Locale.of("ru"));
 
@@ -311,7 +314,7 @@ class PhoneAuthIT {
   @Test
   void aLevelTwoAccountIsDeletedOnlyWithACodeThatProvesLevelTwo() {
     signUp();
-    var claims = auth.takeTicket(signIn("strong", key).value(), key);
+    Claims claims = auth.takeTicket(signIn("strong", key).value(), key);
 
     refused(
         PhoneAuthExceptionStatus.LEVEL_TOO_LOW,
@@ -325,7 +328,7 @@ class PhoneAuthIT {
   @Test
   void aDeletionNeedsThePasswordThenClosesTheAccountAndFreesTheNumber() {
     signUp();
-    var claims = auth.takeTicket(signIn("basic", key).value(), key);
+    Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
     refused(
         PhoneAuthExceptionStatus.CREDENTIALS_INVALID,
         () -> auth.deleteAccount(deletion(claims.accountId(), "not the password")));
@@ -343,7 +346,7 @@ class PhoneAuthIT {
   @Test
   void aConsentWithdrawalClosesTheAccount() {
     signUp();
-    var claims = auth.takeTicket(signIn("basic", key).value(), key);
+    Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
 
     auth.withdrawConsent(claims.accountId(), key);
 
@@ -357,10 +360,10 @@ class PhoneAuthIT {
   @Test
   void theNumberFindsEveryAccountOpenedWithIt() {
     signUp();
-    var first = auth.takeTicket(signIn("basic", key).value(), key).accountId();
+    UUID first = auth.takeTicket(signIn("basic", key).value(), key).accountId();
     auth.withdrawConsent(first, key);
     signUp();
-    var second = auth.takeTicket(signIn("basic", key).value(), key).accountId();
+    UUID second = auth.takeTicket(signIn("basic", key).value(), key).accountId();
 
     assertThat(auth.accountIds(number)).containsExactly(second, first);
     assertThat(auth.accountIds("998000000000")).isEmpty();
@@ -369,9 +372,9 @@ class PhoneAuthIT {
   @Test
   void eachChangeIsPublished() {
     signUp();
-    var claims = auth.takeTicket(signIn("basic", key).value(), key);
+    Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
     auth.signOut(claims.accountId(), key);
-    for (var i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; i++) {
       try {
         auth.signIn(signIn(step(Flow.SIGN_IN, "basic", key), "not the password", key));
       } catch (GeneralException e) {
@@ -394,9 +397,9 @@ class PhoneAuthIT {
 
   @Test
   void aTestNumberTakesTheTestCodeGetsNothingSentAndStaysAtLevelOne() {
-    var test = "998990000001";
-    var before = strong.sent.size() + basic.sent.size();
-    var signUpCode =
+    String test = "998990000001";
+    int before = strong.sent.size() + basic.sent.size();
+    CodeRequest signUpCode =
         new CodeRequest(
             Flow.SIGN_UP,
             test,
@@ -406,7 +409,7 @@ class PhoneAuthIT {
             new Device("Pixel 9", "Android 16", "10.0.0.1"),
             UUID.randomUUID());
     auth.requestCode(signUpCode);
-    var signUpStep = auth.verify(new CodeCheck(Flow.SIGN_UP, test, "TEST42", key)).token();
+    String signUpStep = auth.verify(new CodeCheck(Flow.SIGN_UP, test, "TEST42", key)).token();
     auth.signUp(
         new SignUp(
             signUpStep,
@@ -429,8 +432,8 @@ class PhoneAuthIT {
             Locale.of("uz"),
             new Device("Pixel 9", "Android 16", "10.0.0.1"),
             UUID.randomUUID()));
-    var signInStep = auth.verify(new CodeCheck(Flow.SIGN_IN, test, "TEST42", key)).token();
-    var ticket = auth.signIn(new SignIn(signInStep, test, PASSWORD, key, "device"));
+    String signInStep = auth.verify(new CodeCheck(Flow.SIGN_IN, test, "TEST42", key)).token();
+    Ticket ticket = auth.signIn(new SignIn(signInStep, test, PASSWORD, key, "device"));
 
     assertThat(ticket.level()).isEqualTo(1);
     assertThat(strong.sent.size() + basic.sent.size()).isEqualTo(before);
@@ -458,7 +461,7 @@ class PhoneAuthIT {
 
   private String step(Flow flow, String channel, String phoneKey) {
     auth.requestCode(code(flow, channel, phoneKey));
-    var sent = channel.equals("strong") ? strong.last() : basic.last();
+    Code sent = channel.equals("strong") ? strong.last() : basic.last();
     return auth.verify(new CodeCheck(flow, number, sent.value(), phoneKey)).token();
   }
 
