@@ -1,11 +1,15 @@
 package io.github.org4j.phoneauth;
 
+import io.github.org4j.error.GeneralException;
 import io.github.org4j.persistence.EnableModulePersistence;
+import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.model.Code;
+import io.github.org4j.phoneauth.model.Proof;
 import io.github.org4j.phoneauth.service.Assurance;
 import io.github.org4j.phoneauth.service.CodeChannel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -61,9 +65,26 @@ class TestApp {
     return new Recording("sms");
   }
 
-  // A code through "taf" proves more, so its sessions are level 2.
+  // A code through "taf" proves more, so its sessions are level 2; it admits no sign-up.
   @Bean
   Assurance assurance() {
-    return proof -> proof.channel().equals("taf") ? 2 : 1;
+    return new Assurance() {
+      @Override
+      public int level(Proof proof, UUID accountId, String phoneNumber) {
+        return proof.channel().equals("taf") ? 2 : 1;
+      }
+
+      @Override
+      public boolean confirms(Proof proof, int highestLevel) {
+        return highestLevel <= 1 || proof.channel().equals("taf");
+      }
+
+      @Override
+      public void admit(Proof proof, UUID accountId, String phoneNumber) {
+        if (proof.channel().equals("taf")) {
+          throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
+        }
+      }
+    };
   }
 }

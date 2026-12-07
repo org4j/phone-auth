@@ -150,7 +150,12 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     if (passwords.outdated(account.passwordHash())) {
       store.setPassword(account.id(), passwords.hash(passwords.accepted(signIn.password())));
     }
-    var session = store.signIn(account, signIn.key(), signIn.deviceId(), level(proof));
+    var session =
+        store.signIn(
+            account,
+            signIn.key(),
+            signIn.deviceId(),
+            level(proof, account.id(), signIn.phoneNumber()));
     events.publishEvent(signedIn(account, session, signIn.phoneNumber()));
     return tickets.issue(session);
   }
@@ -179,8 +184,15 @@ public final class DefaultPhoneAuth implements PhoneAuth {
           requireLevel(caller);
           lockout.refuseWhileLocked(account.phoneNumberHash());
           var newPassword = passwords.accepted(change.newPassword());
-          takeStep(
-              Flow.PASSWORD_CHANGE, account.phoneNumberHash(), change.key(), change.stepToken());
+          var proof =
+              takeStep(
+                  Flow.PASSWORD_CHANGE,
+                  account.phoneNumberHash(),
+                  change.key(),
+                  change.stepToken());
+          if (!assurance.confirms(proof, account.highestLevel())) {
+            throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
+          }
           requirePassword(account, null, change.currentPassword());
           store.changePassword(
               account.id(), passwords.hash(newPassword), change.key(), change.endOtherSessions());
@@ -202,9 +214,10 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     if (!assurance.recovers(proof, account.highestLevel())) {
       throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
     }
+    var level = level(proof, account.id(), recovery.phoneNumber());
     store.setPassword(account.id(), passwords.hash(newPassword));
     lockout.succeeded(numberHash);
-    var session = store.signIn(account, recovery.key(), recovery.deviceId(), level(proof));
+    var session = store.signIn(account, recovery.key(), recovery.deviceId(), level);
     events.publishEvent(new PasswordChanged(account.id(), true));
     events.publishEvent(signedIn(account, session, recovery.phoneNumber()));
     return tickets.issue(session);
@@ -310,10 +323,14 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     if (store.hasAccount(numberHash)) {
       throw new GeneralException(PhoneAuthExceptionStatus.ACCOUNT_EXISTS);
     }
-    takeStep(Flow.SIGN_UP, numberHash, signUp.key(), signUp.stepToken());
+    var proof = takeStep(Flow.SIGN_UP, numberHash, signUp.key(), signUp.stepToken());
+    var accountId = UUID.randomUUID();
+    if (!proof.channel().equals(PhoneAuthConstants.TEST_CHANNEL)) {
+      assurance.admit(proof, accountId, signUp.phoneNumber());
+    }
     var account =
         new Store.Account(
-            UUID.randomUUID(),
+            accountId,
             numberHash,
             passwords.hash(password),
             signUp.language().toLanguageTag(),
@@ -362,10 +379,10 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   }
 
   // A test number never rises above level 1, whatever its code's channel would prove.
-  private int level(Proof proof) {
+  private int level(Proof proof, UUID accountId, String phoneNumber) {
     return proof.channel().equals(PhoneAuthConstants.TEST_CHANNEL)
         ? PhoneAuthConstants.FIRST_LEVEL
-        : assurance.level(proof);
+        : assurance.level(proof, accountId, phoneNumber);
   }
 
   private static void requireLevel(Caller caller) {

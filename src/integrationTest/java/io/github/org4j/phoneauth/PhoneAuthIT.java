@@ -155,6 +155,16 @@ class PhoneAuthIT {
   }
 
   @Test
+  void aSignUpTheAssuranceRefusesOpensNoAccount() {
+    var token = step(Flow.SIGN_UP, "taf", key);
+    refused(
+        PhoneAuthExceptionStatus.LEVEL_TOO_LOW,
+        () -> auth.signUp(signUp(token, PASSWORD, UUID.randomUUID())));
+
+    assertThat(accounts()).isZero();
+  }
+
+  @Test
   void aWrongPasswordAndAnUnknownNumberGetTheSameAnswerAndWrongOnesLock() {
     signUp();
     for (var i = 0; i < 3; i++) {
@@ -183,6 +193,22 @@ class PhoneAuthIT {
         () ->
             auth.changePassword(
                 change(claims.accountId(), other, PASSWORD, "a new passphrase", false)));
+  }
+
+  @Test
+  void aLevelTwoAccountChangesItsPasswordOnlyWithACodeThatProvesLevelTwo() {
+    signUp();
+    var claims = auth.takeTicket(signIn("taf", key).value(), key);
+
+    refused(
+        PhoneAuthExceptionStatus.LEVEL_TOO_LOW,
+        () ->
+            auth.changePassword(
+                change(claims.accountId(), key, "sms", PASSWORD, "a new passphrase", false)));
+    auth.changePassword(
+        change(claims.accountId(), key, "taf", PASSWORD, "a new passphrase", false));
+
+    refused(PhoneAuthExceptionStatus.CREDENTIALS_INVALID, () -> signIn("taf", key));
   }
 
   @Test
@@ -427,10 +453,20 @@ class PhoneAuthIT {
 
   private PasswordChange change(
       UUID accountId, String phoneKey, String current, String next, boolean endOthers) {
+    return change(accountId, phoneKey, "sms", current, next, endOthers);
+  }
+
+  private PasswordChange change(
+      UUID accountId,
+      String phoneKey,
+      String channel,
+      String current,
+      String next,
+      boolean endOthers) {
     return new PasswordChange(
         accountId,
         phoneKey,
-        step(Flow.PASSWORD_CHANGE, "sms", phoneKey),
+        step(Flow.PASSWORD_CHANGE, channel, phoneKey),
         current,
         next,
         endOthers,
