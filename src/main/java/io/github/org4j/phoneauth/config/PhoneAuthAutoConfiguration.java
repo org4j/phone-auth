@@ -43,10 +43,9 @@ public class PhoneAuthAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   Assurance phoneAuthAssurance() {
-    return proof -> PhoneAuthConstants.FIRST_LEVEL;
+    return (proof, accountId, phoneNumber) -> PhoneAuthConstants.FIRST_LEVEL;
   }
 
-  // The idempotency table's own instance, not a bean: an app may have its own Idempotency beans.
   @Bean
   @ConditionalOnMissingBean
   RequestIdPurge phoneAuthRequestIdPurge(

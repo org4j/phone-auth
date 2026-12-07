@@ -18,7 +18,7 @@ public final class KeyedHash {
 
   // Every JDK has HmacSHA256, and any non-empty key fits it.
   @SneakyThrows
-  String of(String value) {
+  public String of(String value) {
     var mac = Mac.getInstance(PhoneAuthConstants.KEYED_HASH);
     mac.init(key);
     return HexFormat.of().formatHex(mac.doFinal(value.getBytes(StandardCharsets.UTF_8)));
