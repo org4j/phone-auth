@@ -50,10 +50,7 @@ public interface PhoneAuth {
 
   void changeLanguage(UUID accountId, String key, Locale language);
 
-  /**
-   * Every account opened with this number, open or closed, newest first: found by the number's
-   * keyed hash, as staff find a customer by the number they are told.
-   */
+  /** Every account opened with this number, open or closed, newest first, by its keyed hash. */
   List<UUID> accountIds(String phoneNumber);
 
   /**
