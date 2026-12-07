@@ -19,6 +19,7 @@ import io.github.org4j.phoneauth.model.CodeRequest;
 import io.github.org4j.phoneauth.model.Deletion;
 import io.github.org4j.phoneauth.model.Device;
 import io.github.org4j.phoneauth.model.PasswordChange;
+import io.github.org4j.phoneauth.model.Proof;
 import io.github.org4j.phoneauth.model.Recovery;
 import io.github.org4j.phoneauth.model.SignIn;
 import io.github.org4j.phoneauth.model.SignUp;
@@ -162,6 +163,24 @@ class PhoneAuthIT {
         () -> auth.signUp(signUp(token, PASSWORD, UUID.randomUUID())));
 
     assertThat(accounts()).isZero();
+  }
+
+  @Test
+  void aProofTheAppCheckedFurtherRecoversAnAccountItsCodeAloneCouldNot() {
+    signUp();
+    auth.takeTicket(signIn("strong", key).value(), key);
+    var proof = auth.takeStep(Flow.RECOVERY, number, key, step(Flow.RECOVERY, "basic", key));
+    refused(
+        PhoneAuthExceptionStatus.STEP_INVALID,
+        () -> auth.takeStep(Flow.RECOVERY, number, key, "spent"));
+
+    refused(
+        PhoneAuthExceptionStatus.LEVEL_TOO_LOW,
+        () -> auth.recoverPassword(recovery("a new passphrase"), proof));
+    var ticket =
+        auth.recoverPassword(recovery("a new passphrase"), new Proof("strong", proof.sendId()));
+
+    assertThat(ticket.level()).isEqualTo(2);
   }
 
   @Test
@@ -463,6 +482,10 @@ class PhoneAuthIT {
 
   private Ticket signIn(String channel, String phoneKey) {
     return auth.signIn(signIn(step(Flow.SIGN_IN, channel, phoneKey), PASSWORD, phoneKey));
+  }
+
+  private Recovery recovery(String newPassword) {
+    return new Recovery("unused", number, newPassword, key, "device");
   }
 
   private SignIn signIn(String token, String password, String phoneKey) {

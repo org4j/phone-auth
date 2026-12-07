@@ -140,7 +140,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   public Ticket signIn(SignIn signIn) {
     var numberHash = hash.of(signIn.phoneNumber());
     lockout.refuseWhileLocked(numberHash);
-    var proof = takeStep(Flow.SIGN_IN, numberHash, signIn.key(), signIn.stepToken());
+    var proof = spend(Flow.SIGN_IN, numberHash, signIn.key(), signIn.stepToken());
     var account = store.account(numberHash).orElse(null);
     if (account == null) {
       passwords.spendTimeOf(signIn.password());
@@ -185,7 +185,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
           lockout.refuseWhileLocked(account.phoneNumberHash());
           var newPassword = passwords.accepted(change.newPassword());
           requireConfirmed(
-              takeStep(
+              spend(
                   Flow.PASSWORD_CHANGE,
                   account.phoneNumberHash(),
                   change.key(),
@@ -204,7 +204,28 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   public Ticket recoverPassword(Recovery recovery) {
     var numberHash = hash.of(recovery.phoneNumber());
     var newPassword = passwords.accepted(recovery.newPassword());
-    var proof = takeStep(Flow.RECOVERY, numberHash, recovery.key(), recovery.stepToken());
+    return recover(
+        recovery,
+        numberHash,
+        newPassword,
+        spend(Flow.RECOVERY, numberHash, recovery.key(), recovery.stepToken()));
+  }
+
+  @Override
+  public Ticket recoverPassword(Recovery recovery, Proof proof) {
+    return recover(
+        recovery,
+        hash.of(recovery.phoneNumber()),
+        passwords.accepted(recovery.newPassword()),
+        proof);
+  }
+
+  @Override
+  public Proof takeStep(Flow flow, String phoneNumber, String key, String stepToken) {
+    return spend(flow, hash.of(phoneNumber), key, stepToken);
+  }
+
+  private Ticket recover(Recovery recovery, String numberHash, String newPassword, Proof proof) {
     var account =
         store
             .account(numberHash)
@@ -240,8 +261,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
           requireLevel(caller);
           lockout.refuseWhileLocked(account.phoneNumberHash());
           requireConfirmed(
-              takeStep(
-                  Flow.DELETION, account.phoneNumberHash(), deletion.key(), deletion.stepToken()),
+              spend(Flow.DELETION, account.phoneNumberHash(), deletion.key(), deletion.stepToken()),
               account);
           requirePassword(account, null, deletion.password());
           store.close(account.id());
@@ -324,7 +344,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     if (store.hasAccount(numberHash)) {
       throw new GeneralException(PhoneAuthExceptionStatus.ACCOUNT_EXISTS);
     }
-    var proof = takeStep(Flow.SIGN_UP, numberHash, signUp.key(), signUp.stepToken());
+    var proof = spend(Flow.SIGN_UP, numberHash, signUp.key(), signUp.stepToken());
     var accountId = UUID.randomUUID();
     if (!proof.channel().equals(PhoneAuthConstants.TEST_CHANNEL)) {
       assurance.admit(proof, accountId, signUp.phoneNumber());
@@ -397,7 +417,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     }
   }
 
-  private Proof takeStep(Flow flow, String numberHash, String key, String token) {
+  private Proof spend(Flow flow, String numberHash, String key, String token) {
     var note =
         Objects.requireNonNull(
             translated(() -> otp.spendStep(otpRequest(flow, numberHash, key, null), token)).note());

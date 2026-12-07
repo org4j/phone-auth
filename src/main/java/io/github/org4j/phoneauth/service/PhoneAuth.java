@@ -1,10 +1,12 @@
 package io.github.org4j.phoneauth.service;
 
+import io.github.org4j.phoneauth.enums.Flow;
 import io.github.org4j.phoneauth.model.Claims;
 import io.github.org4j.phoneauth.model.CodeCheck;
 import io.github.org4j.phoneauth.model.CodeRequest;
 import io.github.org4j.phoneauth.model.Deletion;
 import io.github.org4j.phoneauth.model.PasswordChange;
+import io.github.org4j.phoneauth.model.Proof;
 import io.github.org4j.phoneauth.model.Recovery;
 import io.github.org4j.phoneauth.model.SignIn;
 import io.github.org4j.phoneauth.model.SignUp;
@@ -47,6 +49,18 @@ public interface PhoneAuth {
    * this phone, and the account's other sessions stay.
    */
   Ticket recoverPassword(Recovery recovery);
+
+  /**
+   * As {@link #recoverPassword(Recovery)}, with a proof in place of the recovery's step token: one
+   * that {@link #takeStep} gave and the app checked further. The recovery's step token is not read.
+   */
+  Ticket recoverPassword(Recovery recovery, Proof proof);
+
+  /**
+   * Spends a step token of this flow, number and key, and gives what its code proved: for an app
+   * that checks more before the step goes on.
+   */
+  Proof takeStep(Flow flow, String phoneNumber, String key, String stepToken);
 
   void changeLanguage(UUID accountId, String key, Locale language);
 

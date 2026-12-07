@@ -75,6 +75,11 @@ class TestApp {
       }
 
       @Override
+      public boolean recovers(Proof proof, int highestLevel) {
+        return highestLevel <= (proof.channel().equals("strong") ? 2 : 1);
+      }
+
+      @Override
       public boolean confirms(Proof proof, int highestLevel) {
         return highestLevel <= 1 || proof.channel().equals("strong");
       }
