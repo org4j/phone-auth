@@ -19,7 +19,10 @@ public interface Assurance {
     return highestLevel <= PhoneAuthConstants.FIRST_LEVEL;
   }
 
-  /** Whether a code's proof may confirm a password change of an account of this highest level. */
+  /**
+   * Whether a code's proof may confirm a password change or a deletion of an account of this
+   * highest level.
+   */
   default boolean confirms(Proof proof, int highestLevel) {
     return highestLevel <= PhoneAuthConstants.FIRST_LEVEL;
   }

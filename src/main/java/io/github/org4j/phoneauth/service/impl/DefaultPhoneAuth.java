@@ -184,15 +184,13 @@ public final class DefaultPhoneAuth implements PhoneAuth {
           requireLevel(caller);
           lockout.refuseWhileLocked(account.phoneNumberHash());
           var newPassword = passwords.accepted(change.newPassword());
-          var proof =
+          requireConfirmed(
               takeStep(
                   Flow.PASSWORD_CHANGE,
                   account.phoneNumberHash(),
                   change.key(),
-                  change.stepToken());
-          if (!assurance.confirms(proof, account.highestLevel())) {
-            throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
-          }
+                  change.stepToken()),
+              account);
           requirePassword(account, null, change.currentPassword());
           store.changePassword(
               account.id(), passwords.hash(newPassword), change.key(), change.endOtherSessions());
@@ -241,7 +239,10 @@ public final class DefaultPhoneAuth implements PhoneAuth {
         () -> {
           requireLevel(caller);
           lockout.refuseWhileLocked(account.phoneNumberHash());
-          takeStep(Flow.DELETION, account.phoneNumberHash(), deletion.key(), deletion.stepToken());
+          requireConfirmed(
+              takeStep(
+                  Flow.DELETION, account.phoneNumberHash(), deletion.key(), deletion.stepToken()),
+              account);
           requirePassword(account, null, deletion.password());
           store.close(account.id());
           events.publishEvent(new AccountClosed(account.id(), Closure.DELETED));
@@ -378,11 +379,16 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     return new Caller(session, account);
   }
 
-  // A test number never rises above level 1, whatever its code's channel would prove.
   private int level(Proof proof, UUID accountId, String phoneNumber) {
     return proof.channel().equals(PhoneAuthConstants.TEST_CHANNEL)
         ? PhoneAuthConstants.FIRST_LEVEL
         : assurance.level(proof, accountId, phoneNumber);
+  }
+
+  private void requireConfirmed(Proof proof, Store.Account account) {
+    if (!assurance.confirms(proof, account.highestLevel())) {
+      throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
+    }
   }
 
   private static void requireLevel(Caller caller) {
