@@ -1,6 +1,6 @@
 package io.github.org4j.phoneauth.service.impl;
 
-import io.github.org4j.error.GeneralException;
+import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
 import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.model.Ticket;

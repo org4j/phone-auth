@@ -1,6 +1,6 @@
 package io.github.org4j.phoneauth.enums;
 
-import io.github.org4j.error.StatusThrowable;
+import io.github.org4j.error.exception.StatusThrowable;
 
 public enum PhoneAuthExceptionStatus implements StatusThrowable {
   CODE_INVALID,

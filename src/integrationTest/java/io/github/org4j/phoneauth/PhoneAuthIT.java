@@ -3,7 +3,7 @@ package io.github.org4j.phoneauth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.org4j.error.GeneralException;
+import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.phoneauth.TestApp.Recording;
 import io.github.org4j.phoneauth.enums.Closure;
 import io.github.org4j.phoneauth.enums.Flow;
