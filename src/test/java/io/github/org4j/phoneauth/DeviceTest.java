@@ -9,7 +9,7 @@ class DeviceTest {
 
   @Test
   void aLongLabelLosesTheEndOfTheModel() {
-    var label = new Device("M".repeat(200), "Android 16", "10.0.0.1").label();
+    String label = new Device("M".repeat(200), "Android 16", "10.0.0.1").label();
     assertThat(label).hasSize(100).startsWith("MMM").endsWith(", Android 16, 10.0.0.1");
   }
 

@@ -29,7 +29,7 @@ public final class PasswordLockout {
 
   /** Counts a wrong password; whether it locked sign-in. */
   boolean failed(String phoneNumberHash) {
-    var failures =
+    long failures =
         valkey.increment(
             PhoneAuthConstants.PASSWORD_FAILURES,
             phoneNumberHash,

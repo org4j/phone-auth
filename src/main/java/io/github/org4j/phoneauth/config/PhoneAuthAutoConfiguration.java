@@ -65,7 +65,7 @@ public class PhoneAuthAutoConfiguration {
       Assurance assurance,
       ObjectProvider<JsonMapper> json,
       ApplicationEventPublisher events) {
-    var hash = new KeyedHash(properties.hashSecret());
+    KeyedHash hash = new KeyedHash(properties.hashSecret());
     return new DefaultPhoneAuth(
         otp,
         otpProperties.ttl(),

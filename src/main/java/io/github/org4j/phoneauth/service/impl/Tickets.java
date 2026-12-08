@@ -25,9 +25,9 @@ public final class Tickets {
   }
 
   Ticket issue(Store.Session session) {
-    var bytes = new byte[PhoneAuthConstants.TICKET_BYTES];
+    byte[] bytes = new byte[PhoneAuthConstants.TICKET_BYTES];
     RANDOM.nextBytes(bytes);
-    var ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     valkey.put(
         PhoneAuthConstants.TICKET,
         hash.of(ticket),
@@ -39,7 +39,7 @@ public final class Tickets {
 
   // Read and deleted in one step: a ticket works once, whatever the key it is shown with.
   UUID take(String ticket, String key) {
-    var expected = PhoneAuthConstants.SEPARATOR + key;
+    String expected = PhoneAuthConstants.SEPARATOR + key;
     return valkey
         .take(PhoneAuthConstants.TICKET, hash.of(ticket))
         .filter(kept -> kept.endsWith(expected))
