@@ -1,7 +1,7 @@
 package io.github.org4j.phoneauth.service.impl;
 
-import io.github.org4j.error.ErrorExceptionStatus;
-import io.github.org4j.error.GeneralException;
+import io.github.org4j.error.enums.ErrorExceptionStatus;
+import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.idempotency.Idempotency;
 import io.github.org4j.otp.IssuedCode;
 import io.github.org4j.otp.IssuedStep;
