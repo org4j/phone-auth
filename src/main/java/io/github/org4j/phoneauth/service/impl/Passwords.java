@@ -7,12 +7,12 @@ import io.github.org4j.phoneauth.property.PhoneAuthProperties;
 import java.text.Normalizer;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 
-final class Passwords {
+public final class Passwords {
 
   private final Argon2PasswordEncoder encoder;
   private final String dummy;
 
-  Passwords(PhoneAuthProperties.Passwords properties) {
+  public Passwords(PhoneAuthProperties.Passwords properties) {
     encoder =
         new Argon2PasswordEncoder(
             PhoneAuthConstants.PASSWORD_SALT_LENGTH,

@@ -12,14 +12,14 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
 
-final class Tickets {
+public final class Tickets {
 
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final ValkeyKeys valkey;
   private final KeyedHash hash;
 
-  Tickets(ValkeyKeys valkey, KeyedHash hash) {
+  public Tickets(ValkeyKeys valkey, KeyedHash hash) {
     this.valkey = valkey;
     this.hash = hash;
   }

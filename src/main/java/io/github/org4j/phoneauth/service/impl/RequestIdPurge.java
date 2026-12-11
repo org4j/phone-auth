@@ -6,12 +6,12 @@ import java.time.Duration;
 import java.time.Instant;
 import org.springframework.scheduling.annotation.Scheduled;
 
-final class RequestIdPurge {
+public final class RequestIdPurge {
 
   private final Idempotency idempotency;
   private final Duration lifetime;
 
-  RequestIdPurge(Idempotency idempotency, Duration lifetime) {
+  public RequestIdPurge(Idempotency idempotency, Duration lifetime) {
     this.idempotency = idempotency;
     this.lifetime = lifetime;
   }
