@@ -146,9 +146,9 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     Store.Account account = store.account(numberHash).orElse(null);
     if (account == null) {
       passwords.spendTimeOf(signIn.password());
-      throw wrongPassword(numberHash, null, signIn.phoneNumber());
+      throw wrongPassword(numberHash, null, signIn.phoneNumber(), signIn.language());
     }
-    requirePassword(account, signIn.phoneNumber(), signIn.password());
+    requirePassword(account, signIn.phoneNumber(), signIn.language(), signIn.password());
     if (passwords.outdated(account.passwordHash())) {
       store.setPassword(account.id(), passwords.hash(passwords.accepted(signIn.password())));
     }
@@ -193,7 +193,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
                   change.key(),
                   change.stepToken()),
               account);
-          requirePassword(account, null, change.currentPassword());
+          requirePassword(account, null, null, change.currentPassword());
           store.changePassword(
               account.id(), passwords.hash(newPassword), change.key(), change.endOtherSessions());
           events.publishEvent(new PasswordChanged(account.id(), false));
@@ -265,7 +265,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
           requireConfirmed(
               spend(Flow.DELETION, account.phoneNumberHash(), deletion.key(), deletion.stepToken()),
               account);
-          requirePassword(account, null, deletion.password());
+          requirePassword(account, null, null, deletion.password());
           store.close(account.id());
           events.publishEvent(new AccountClosed(account.id(), Closure.DELETED));
         });
@@ -373,18 +373,24 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   }
 
   private void requirePassword(
-      Store.Account account, @Nullable String phoneNumber, String password) {
+      Store.Account account,
+      @Nullable String phoneNumber,
+      @Nullable Locale language,
+      String password) {
     if (!passwords.matches(password, account.passwordHash())) {
-      throw wrongPassword(account.phoneNumberHash(), account.id(), phoneNumber);
+      throw wrongPassword(account.phoneNumberHash(), account.id(), phoneNumber, language);
     }
     lockout.succeeded(account.phoneNumberHash());
   }
 
   // Counts the wrong password; the answer is the same whether or not the number has an account.
   private GeneralException wrongPassword(
-      String numberHash, @Nullable UUID accountId, @Nullable String phoneNumber) {
+      String numberHash,
+      @Nullable UUID accountId,
+      @Nullable String phoneNumber,
+      @Nullable Locale language) {
     if (lockout.failed(numberHash)) {
-      events.publishEvent(new SignInLocked(accountId, phoneNumber, lockout.lockout()));
+      events.publishEvent(new SignInLocked(accountId, phoneNumber, language, lockout.lockout()));
     }
     return new GeneralException(PhoneAuthExceptionStatus.CREDENTIALS_INVALID);
   }

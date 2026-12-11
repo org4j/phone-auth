@@ -1,6 +1,7 @@
 package io.github.org4j.phoneauth.event;
 
 import java.time.Duration;
+import java.util.Locale;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -9,9 +10,13 @@ import org.jspecify.annotations.Nullable;
  *
  * @param accountId the number's account, when it has one
  * @param phoneNumber the number, when the request that locked it carried it
+ * @param language the language the request that locked it asked in, when it carried one
  */
 public record SignInLocked(
-    @Nullable UUID accountId, @Nullable String phoneNumber, Duration lockout) {
+    @Nullable UUID accountId,
+    @Nullable String phoneNumber,
+    @Nullable Locale language,
+    Duration lockout) {
 
   @Override
   public String toString() {
