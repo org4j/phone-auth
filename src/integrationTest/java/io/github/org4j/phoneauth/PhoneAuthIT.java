@@ -2,6 +2,7 @@ package io.github.org4j.phoneauth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.phoneauth.TestApp.Recording;
@@ -391,8 +392,8 @@ class PhoneAuthIT {
     assertThat(events.stream(SignedOut.class))
         .containsExactly(new SignedOut(claims.accountId(), key));
     assertThat(events.stream(SignInLocked.class))
-        .extracting(SignInLocked::phoneNumber)
-        .containsExactly(number);
+        .extracting(SignInLocked::phoneNumber, SignInLocked::language)
+        .containsExactly(tuple(number, Locale.of("ru")));
   }
 
   @Test
@@ -433,7 +434,8 @@ class PhoneAuthIT {
             new Device("Pixel 9", "Android 16", "10.0.0.1"),
             UUID.randomUUID()));
     String signInStep = auth.verify(new CodeCheck(Flow.SIGN_IN, test, "TEST42", key)).token();
-    Ticket ticket = auth.signIn(new SignIn(signInStep, test, PASSWORD, key, "device"));
+    Ticket ticket =
+        auth.signIn(new SignIn(signInStep, test, PASSWORD, Locale.of("ru"), key, "device"));
 
     assertThat(ticket.level()).isEqualTo(1);
     assertThat(strong.sent.size() + basic.sent.size()).isEqualTo(before);
@@ -492,7 +494,7 @@ class PhoneAuthIT {
   }
 
   private SignIn signIn(String token, String password, String phoneKey) {
-    return new SignIn(token, number, password, phoneKey, "device");
+    return new SignIn(token, number, password, Locale.of("ru"), phoneKey, "device");
   }
 
   private PasswordChange change(
