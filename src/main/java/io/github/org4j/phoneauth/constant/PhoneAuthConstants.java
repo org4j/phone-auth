@@ -89,6 +89,21 @@ public final class PhoneAuthConstants {
           + " JOIN %1$s.account a ON a.id = s.account_id"
           + " WHERE s.account_id = :account AND s.key_thumbprint = :key"
           + " AND s.ended_at IS NULL AND a.closed_at IS NULL";
+  public static final String SESSION_OPEN_BY_KEY =
+      "SELECT "
+          + SESSION_COLUMNS
+          + " FROM %1$s.session s"
+          + " JOIN %1$s.account a ON a.id = s.account_id"
+          + " WHERE s.key_thumbprint = :key AND s.ended_at IS NULL AND a.closed_at IS NULL";
+  public static final String SESSION_RAISE =
+      "UPDATE %1$s.session SET level = :level"
+          + " WHERE id = :id AND ended_at IS NULL AND level < :level RETURNING account_id";
+  public static final String SESSION_END_BY_PHONE_ID =
+      "UPDATE %1$s.session SET ended_at = :now"
+          + " WHERE account_id = :account AND phone_id = :phone AND ended_at IS NULL";
+  public static final String PHONE_BY_ID =
+      "SELECT id, account_id, key_thumbprint, device_id FROM %1$s.phone"
+          + " WHERE id = :id AND account_id = :account";
   public static final String SESSION_INSERT =
       "INSERT INTO %1$s.session (id, account_id, phone_id, key_thumbprint, level, created_at)"
           + " VALUES (:id, :account, :phone, :key, :level, :now)";

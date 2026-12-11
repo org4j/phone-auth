@@ -1,7 +1,7 @@
 package io.github.org4j.phoneauth.enums;
 
-/** Why an account closed. */
 public enum Closure {
   DELETED,
-  CONSENT_WITHDRAWN
+  CONSENT_WITHDRAWN,
+  NUMBER_REISSUED
 }

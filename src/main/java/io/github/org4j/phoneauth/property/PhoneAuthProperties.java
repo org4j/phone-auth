@@ -1,7 +1,6 @@
 package io.github.org4j.phoneauth.property;
 
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
-import io.github.org4j.phoneauth.service.impl.Passwords;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

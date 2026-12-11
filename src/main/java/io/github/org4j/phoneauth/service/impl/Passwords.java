@@ -7,12 +7,12 @@ import io.github.org4j.phoneauth.property.PhoneAuthProperties;
 import java.text.Normalizer;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 
-public final class Passwords {
+final class Passwords {
 
   private final Argon2PasswordEncoder encoder;
   private final String dummy;
 
-  public Passwords(PhoneAuthProperties.Passwords properties) {
+  Passwords(PhoneAuthProperties.Passwords properties) {
     encoder =
         new Argon2PasswordEncoder(
             PhoneAuthConstants.PASSWORD_SALT_LENGTH,
@@ -23,8 +23,6 @@ public final class Passwords {
     dummy = encoder.encode(PhoneAuthConstants.DUMMY_PASSWORD);
   }
 
-  // Length counts Unicode characters after NFC, so the same password typed on any keyboard is
-  // the same password.
   String accepted(String password) {
     String normalized = Normalizer.normalize(password, Normalizer.Form.NFC);
     int length = normalized.codePointCount(0, normalized.length());
@@ -43,8 +41,6 @@ public final class Passwords {
     return encoder.matches(Normalizer.normalize(password, Normalizer.Form.NFC), hash);
   }
 
-  // An unknown number costs the same hashing as a wrong password, so timing doesn't tell them
-  // apart.
   void spendTimeOf(String password) {
     encoder.matches(password, dummy);
   }
