@@ -13,7 +13,6 @@ public final class PhoneAuthConstants {
   public static final String KEYED_HASH = "HmacSHA256";
   public static final String SEPARATOR = "|";
   public static final String NOTE_SEPARATOR = ":";
-  public static final String LOG_NOT_SENT = "{} sent no code for {}: {}";
 
   public static final String PASSWORD_FAILURES = "password-failures";
   public static final String PASSWORD_LOCK = "password-lock";

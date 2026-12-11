@@ -5,7 +5,6 @@ import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.idempotency.Idempotency;
 import io.github.org4j.otp.IssuedCode;
 import io.github.org4j.otp.IssuedStep;
-import io.github.org4j.otp.OtpExceptionStatus;
 import io.github.org4j.otp.OtpRequest;
 import io.github.org4j.otp.OtpService;
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
@@ -47,14 +46,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Supplier;
-import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@Slf4j
 final class PhoneAuthImpl implements PhoneAuth {
 
   private final OtpService otp;
@@ -141,10 +137,7 @@ final class PhoneAuthImpl implements PhoneAuth {
   public Step verify(CodeCheck check) {
     String numberHash = hash.of(check.phoneNumber());
     IssuedStep step =
-        translated(
-            () ->
-                otp.verifyForStep(
-                    otpRequest(check.flow(), numberHash, check.key(), null), check.code()));
+        otp.verifyForStep(otpRequest(check.flow(), numberHash, check.key(), null), check.code());
     return new Step(
         step.token(), step.expiresAt(), accounts.existsOpenByPhoneNumberHash(numberHash));
   }
@@ -325,18 +318,14 @@ final class PhoneAuthImpl implements PhoneAuth {
         otpRequest(request.flow(), numberHash, request.key(), request.device().address());
     UUID sendId = UUID.randomUUID();
     if (testCode != null && testNumbers.contains(request.phoneNumber())) {
-      return translated(
-              () ->
-                  otp.issue(
-                      otpRequest,
-                      PhoneAuthConstants.TEST_CHANNEL + PhoneAuthConstants.NOTE_SEPARATOR + sendId,
-                      testCode))
+      return otp.issue(
+              otpRequest,
+              PhoneAuthConstants.TEST_CHANNEL + PhoneAuthConstants.NOTE_SEPARATOR + sendId,
+              testCode)
           .expiresAt();
     }
     IssuedCode issued =
-        translated(
-            () ->
-                otp.issue(otpRequest, channel.name() + PhoneAuthConstants.NOTE_SEPARATOR + sendId));
+        otp.issue(otpRequest, channel.name() + PhoneAuthConstants.NOTE_SEPARATOR + sendId);
     try {
       channel.send(
           new Code(
@@ -348,18 +337,24 @@ final class PhoneAuthImpl implements PhoneAuth {
               request.device(),
               sendId));
     } catch (GeneralException e) {
-      otp.withdraw(otpRequest);
+      withdraw(otpRequest, e);
       throw e;
     } catch (RuntimeException e) {
-      log.warn(
-          PhoneAuthConstants.LOG_NOT_SENT,
-          channel.name(),
-          request.flow(),
-          e.getClass().getSimpleName());
-      otp.withdraw(otpRequest);
-      throw new GeneralException(PhoneAuthExceptionStatus.PROVIDER_UNAVAILABLE);
+      GeneralException unavailable =
+          new GeneralException(PhoneAuthExceptionStatus.PROVIDER_UNAVAILABLE, e);
+      withdraw(otpRequest, unavailable);
+      throw unavailable;
     }
     return issued.expiresAt();
+  }
+
+  // A failed withdrawal must not hide why the code was not sent.
+  private void withdraw(OtpRequest request, RuntimeException failure) {
+    try {
+      otp.withdraw(request);
+    } catch (RuntimeException e) {
+      failure.addSuppressed(e);
+    }
   }
 
   private void open(SignUp signUp, String numberHash) {
@@ -452,7 +447,7 @@ final class PhoneAuthImpl implements PhoneAuth {
   private Proof spend(Flow flow, String numberHash, String key, String token) {
     String note =
         Objects.requireNonNull(
-            translated(() -> otp.spendStep(otpRequest(flow, numberHash, key, null), token)).note());
+            otp.spendStep(otpRequest(flow, numberHash, key, null), token).note());
     int at = note.lastIndexOf(PhoneAuthConstants.NOTE_SEPARATOR);
     return new Proof(note.substring(0, at), UUID.fromString(note.substring(at + 1)));
   }
@@ -504,26 +499,5 @@ final class PhoneAuthImpl implements PhoneAuth {
   private static OtpRequest otpRequest(
       Flow flow, String numberHash, String key, @Nullable String address) {
     return new OtpRequest(flow.name(), numberHash, key, address);
-  }
-
-  private static <T> T translated(Supplier<T> call) {
-    try {
-      return call.get();
-    } catch (GeneralException e) {
-      if (!(e.getStatus() instanceof OtpExceptionStatus status)) {
-        throw e;
-      }
-      PhoneAuthExceptionStatus translated =
-          switch (status) {
-            case OTP_EXPIRED, OTP_INVALID -> PhoneAuthExceptionStatus.CODE_INVALID;
-            case OTP_ATTEMPTS_EXCEEDED -> PhoneAuthExceptionStatus.CODE_LOCKED;
-            case OTP_SEND_LIMIT, OTP_RESEND_TOO_EARLY -> PhoneAuthExceptionStatus.CODE_TOO_SOON;
-            case OTP_UNAVAILABLE -> PhoneAuthExceptionStatus.PROVIDER_UNAVAILABLE;
-            case OTP_STEP_INVALID -> PhoneAuthExceptionStatus.STEP_INVALID;
-          };
-      GeneralException answer = new GeneralException(translated);
-      Duration wait = e.getRetryAfter();
-      throw wait == null ? answer : answer.retryAfter(wait);
-    }
   }
 }
