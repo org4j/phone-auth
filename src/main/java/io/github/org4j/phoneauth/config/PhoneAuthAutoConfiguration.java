@@ -43,7 +43,7 @@ public class PhoneAuthAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   Assurance phoneAuthAssurance() {
-    return (proof, accountId, phoneNumber) -> PhoneAuthConstants.FIRST_LEVEL;
+    return (proof, accountId, phoneNumber, language) -> PhoneAuthConstants.FIRST_LEVEL;
   }
 
   @Bean

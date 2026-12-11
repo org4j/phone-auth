@@ -157,7 +157,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
             account,
             signIn.key(),
             signIn.deviceId(),
-            level(proof, account.id(), signIn.phoneNumber()));
+            level(proof, account.id(), signIn.phoneNumber(), signIn.language()));
     events.publishEvent(signedIn(account, session, signIn.phoneNumber()));
     return tickets.issue(session);
   }
@@ -235,7 +235,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     if (!assurance.recovers(proof, account.highestLevel())) {
       throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
     }
-    int level = level(proof, account.id(), recovery.phoneNumber());
+    int level = level(proof, account.id(), recovery.phoneNumber(), recovery.language());
     store.setPassword(account.id(), passwords.hash(newPassword));
     lockout.succeeded(numberHash);
     Store.Session session = store.signIn(account, recovery.key(), recovery.deviceId(), level);
@@ -407,10 +407,10 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     return new Caller(session, account);
   }
 
-  private int level(Proof proof, UUID accountId, String phoneNumber) {
+  private int level(Proof proof, UUID accountId, String phoneNumber, Locale language) {
     return proof.channel().equals(PhoneAuthConstants.TEST_CHANNEL)
         ? PhoneAuthConstants.FIRST_LEVEL
-        : assurance.level(proof, accountId, phoneNumber);
+        : assurance.level(proof, accountId, phoneNumber, language);
   }
 
   private void requireConfirmed(Proof proof, Store.Account account) {
