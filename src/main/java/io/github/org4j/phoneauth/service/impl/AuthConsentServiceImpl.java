@@ -4,11 +4,11 @@ import io.github.org4j.phoneauth.repository.ConsentRepository;
 import io.github.org4j.phoneauth.service.AuthConsentService;
 import java.util.UUID;
 
-final class AuthConsentServiceImpl implements AuthConsentService {
+public final class AuthConsentServiceImpl implements AuthConsentService {
 
   private final ConsentRepository consents;
 
-  AuthConsentServiceImpl(ConsentRepository consents) {
+  public AuthConsentServiceImpl(ConsentRepository consents) {
     this.consents = consents;
   }
 

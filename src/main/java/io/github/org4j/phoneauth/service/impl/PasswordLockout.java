@@ -7,12 +7,12 @@ import io.github.org4j.phoneauth.property.PhoneAuthProperties;
 import io.github.org4j.valkey.ValkeyKeys;
 import java.time.Duration;
 
-final class PasswordLockout {
+public final class PasswordLockout {
 
   private final ValkeyKeys valkey;
   private final PhoneAuthProperties.Passwords properties;
 
-  PasswordLockout(ValkeyKeys valkey, PhoneAuthProperties.Passwords properties) {
+  public PasswordLockout(ValkeyKeys valkey, PhoneAuthProperties.Passwords properties) {
     this.valkey = valkey;
     this.properties = properties;
   }

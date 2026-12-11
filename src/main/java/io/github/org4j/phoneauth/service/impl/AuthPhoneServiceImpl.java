@@ -6,11 +6,11 @@ import io.github.org4j.phoneauth.service.AuthPhoneService;
 import java.util.Optional;
 import java.util.UUID;
 
-final class AuthPhoneServiceImpl implements AuthPhoneService {
+public final class AuthPhoneServiceImpl implements AuthPhoneService {
 
   private final PhoneRepository phones;
 
-  AuthPhoneServiceImpl(PhoneRepository phones) {
+  public AuthPhoneServiceImpl(PhoneRepository phones) {
     this.phones = phones;
   }
 

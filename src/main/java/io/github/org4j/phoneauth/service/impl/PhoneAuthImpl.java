@@ -51,7 +51,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.TransactionTemplate;
 
-final class PhoneAuthImpl implements PhoneAuth {
+public final class PhoneAuthImpl implements PhoneAuth {
 
   private final OtpService otp;
   private final Duration codeLifetime;
@@ -74,7 +74,7 @@ final class PhoneAuthImpl implements PhoneAuth {
 
   private record Caller(SessionRepository.Row session, AccountRepository.Row account) {}
 
-  PhoneAuthImpl(
+  public PhoneAuthImpl(
       OtpService otp,
       Duration codeLifetime,
       List<CodeChannel> channels,

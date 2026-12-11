@@ -12,14 +12,14 @@ import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionTemplate;
 
-final class AuthSessionServiceImpl implements AuthSessionService {
+public final class AuthSessionServiceImpl implements AuthSessionService {
 
   private final SessionRepository sessions;
   private final AccountRepository accounts;
   private final TransactionTemplate transaction;
   private final ApplicationEventPublisher events;
 
-  AuthSessionServiceImpl(
+  public AuthSessionServiceImpl(
       SessionRepository sessions,
       AccountRepository accounts,
       TransactionTemplate transaction,
