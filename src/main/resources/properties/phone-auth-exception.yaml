@@ -78,4 +78,4 @@ org4j:
         is-loggable: false
         message-en: "This needs a session of a higher level. Sign in again in a way that proves more."
         message-ru: "Для этого нужен сеанс более высокого уровня. Войдите снова способом, который подтверждает больше."
-        message-uz: "Buning uçun yuqoriroq darajadagi seans kerak. Şaxsingizni köproq tasdiqlaydigan usulda qaytadan kiring."
+        message-uz: "Buning uçun yuqoriroq darajadagi seans kerak. Şaxsingizni tasdiqlaydigan usulda qaytadan kiring."
