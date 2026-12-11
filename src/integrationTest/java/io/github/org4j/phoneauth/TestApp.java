@@ -9,6 +9,7 @@ import io.github.org4j.phoneauth.service.Assurance;
 import io.github.org4j.phoneauth.service.CodeChannel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -70,7 +71,7 @@ class TestApp {
   Assurance assurance() {
     return new Assurance() {
       @Override
-      public int level(Proof proof, UUID accountId, String phoneNumber) {
+      public int level(Proof proof, UUID accountId, String phoneNumber, Locale language) {
         return proof.channel().equals("strong") ? 2 : 1;
       }
 

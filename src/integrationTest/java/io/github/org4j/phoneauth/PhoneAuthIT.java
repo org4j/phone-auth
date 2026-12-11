@@ -272,7 +272,12 @@ class PhoneAuthIT {
     Ticket ticket =
         auth.recoverPassword(
             new Recovery(
-                step(Flow.RECOVERY, "basic", other), number, "a new passphrase", other, "d"));
+                step(Flow.RECOVERY, "basic", other),
+                number,
+                "a new passphrase",
+                Locale.of("uz"),
+                other,
+                "d"));
 
     assertThat(ticket.level()).isEqualTo(1);
     assertThat(auth.takeTicket(ticket.value(), other).level()).isEqualTo(1);
@@ -293,7 +298,12 @@ class PhoneAuthIT {
         () ->
             auth.recoverPassword(
                 new Recovery(
-                    step(Flow.RECOVERY, "basic", key), number, "a new passphrase", key, "d")));
+                    step(Flow.RECOVERY, "basic", key),
+                    number,
+                    "a new passphrase",
+                    Locale.of("uz"),
+                    key,
+                    "d")));
   }
 
   @Test
@@ -490,7 +500,7 @@ class PhoneAuthIT {
   }
 
   private Recovery recovery(String newPassword) {
-    return new Recovery("unused", number, newPassword, key, "device");
+    return new Recovery("unused", number, newPassword, Locale.of("uz"), key, "device");
   }
 
   private SignIn signIn(String token, String password, String phoneKey) {

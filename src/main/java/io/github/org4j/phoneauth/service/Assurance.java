@@ -2,6 +2,7 @@ package io.github.org4j.phoneauth.service;
 
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
 import io.github.org4j.phoneauth.model.Proof;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -11,8 +12,8 @@ import java.util.UUID;
  */
 public interface Assurance {
 
-  /** Once the password is right, before the session opens. */
-  int level(Proof proof, UUID accountId, String phoneNumber);
+  /** Once the password is right, before the session opens; a notice goes in this language. */
+  int level(Proof proof, UUID accountId, String phoneNumber, Locale language);
 
   /** Whether a recovery's proof is enough for an account of this highest level. */
   default boolean recovers(Proof proof, int highestLevel) {
