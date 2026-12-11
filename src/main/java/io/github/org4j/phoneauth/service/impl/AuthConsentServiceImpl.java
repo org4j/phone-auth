@@ -1,0 +1,19 @@
+package io.github.org4j.phoneauth.service.impl;
+
+import io.github.org4j.phoneauth.repository.ConsentRepository;
+import io.github.org4j.phoneauth.service.AuthConsentService;
+import java.util.UUID;
+
+final class AuthConsentServiceImpl implements AuthConsentService {
+
+  private final ConsentRepository consents;
+
+  AuthConsentServiceImpl(ConsentRepository consents) {
+    this.consents = consents;
+  }
+
+  @Override
+  public void add(UUID accountId, String kind, String version, String deviceId, String address) {
+    consents.insert(accountId, kind, version, deviceId, address);
+  }
+}

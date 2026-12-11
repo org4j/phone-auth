@@ -11,10 +11,13 @@ import io.github.org4j.phoneauth.enums.Flow;
 import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.event.AccountClosed;
 import io.github.org4j.phoneauth.event.AccountOpened;
+import io.github.org4j.phoneauth.event.LevelRaised;
 import io.github.org4j.phoneauth.event.PasswordChanged;
+import io.github.org4j.phoneauth.event.SessionEnded;
 import io.github.org4j.phoneauth.event.SignInLocked;
 import io.github.org4j.phoneauth.event.SignedIn;
 import io.github.org4j.phoneauth.event.SignedOut;
+import io.github.org4j.phoneauth.model.Account;
 import io.github.org4j.phoneauth.model.Claims;
 import io.github.org4j.phoneauth.model.Code;
 import io.github.org4j.phoneauth.model.CodeCheck;
@@ -22,11 +25,17 @@ import io.github.org4j.phoneauth.model.CodeRequest;
 import io.github.org4j.phoneauth.model.Deletion;
 import io.github.org4j.phoneauth.model.Device;
 import io.github.org4j.phoneauth.model.PasswordChange;
+import io.github.org4j.phoneauth.model.Phone;
 import io.github.org4j.phoneauth.model.Proof;
 import io.github.org4j.phoneauth.model.Recovery;
+import io.github.org4j.phoneauth.model.Session;
 import io.github.org4j.phoneauth.model.SignIn;
 import io.github.org4j.phoneauth.model.SignUp;
 import io.github.org4j.phoneauth.model.Ticket;
+import io.github.org4j.phoneauth.service.AuthAccountService;
+import io.github.org4j.phoneauth.service.AuthConsentService;
+import io.github.org4j.phoneauth.service.AuthPhoneService;
+import io.github.org4j.phoneauth.service.AuthSessionService;
 import io.github.org4j.phoneauth.service.PhoneAuth;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -85,6 +94,10 @@ class PhoneAuthIT {
   }
 
   @Autowired PhoneAuth auth;
+  @Autowired AuthAccountService accounts;
+  @Autowired AuthSessionService sessions;
+  @Autowired AuthPhoneService phones;
+  @Autowired AuthConsentService consents;
   @Autowired Recording strong;
   @Autowired Recording basic;
   @Autowired ApplicationEvents events;
@@ -369,6 +382,68 @@ class PhoneAuthIT {
   }
 
   @Test
+  void theAppFindsAnOpenAccountAndClosesItOnce() {
+    signUp();
+    Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
+
+    assertThat(accounts.findOpen(claims.accountId()))
+        .contains(new Account(claims.accountId(), Locale.of("uz"), 1));
+    assertThat(accounts.close(claims.accountId(), Closure.NUMBER_REISSUED)).isTrue();
+    assertThat(accounts.close(claims.accountId(), Closure.NUMBER_REISSUED)).isFalse();
+
+    assertThat(accounts.findOpen(claims.accountId())).isEmpty();
+    assertThat(sessions.findOpen(claims.sessionId())).isEmpty();
+    assertThat(events.stream(AccountClosed.class))
+        .containsExactly(new AccountClosed(claims.accountId(), Closure.NUMBER_REISSUED));
+  }
+
+  @Test
+  void theAppFindsRaisesAndEndsASession() {
+    signUp();
+    Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
+
+    Session session = sessions.findOpenByKey(key).orElseThrow();
+    assertThat(sessions.findOpen(claims.accountId(), key)).contains(session);
+    assertThat(phones.find(claims.accountId(), session.phoneId()))
+        .contains(new Phone(session.phoneId(), claims.accountId(), key, "device"));
+    assertThat(sessions.raiseLevel(session.id(), 3)).isTrue();
+    assertThat(sessions.raiseLevel(session.id(), 3)).isFalse();
+    assertThat(accounts.findOpen(claims.accountId())).map(Account::highestLevel).contains(3);
+    assertThat(sessions.end(claims.accountId(), session.phoneId())).isTrue();
+    assertThat(sessions.end(claims.accountId(), session.phoneId())).isFalse();
+
+    assertThat(sessions.findOpen(session.id())).isEmpty();
+    assertThat(events.stream(LevelRaised.class))
+        .containsExactly(new LevelRaised(claims.accountId(), session.id(), 3));
+    assertThat(events.stream(SessionEnded.class))
+        .containsExactly(new SessionEnded(claims.accountId(), session.phoneId()));
+  }
+
+  @Test
+  void endingAllSessionsPublishesOneEventPerPhone() {
+    signUp();
+    String other = UUID.randomUUID().toString();
+    UUID accountId = auth.takeTicket(signIn("basic", key).value(), key).accountId();
+    signIn("basic", other);
+
+    sessions.endAll(accountId);
+
+    assertThat(sessions.findOpenByKey(key)).isEmpty();
+    assertThat(sessions.findOpenByKey(other)).isEmpty();
+    assertThat(events.stream(SessionEnded.class)).hasSize(2);
+  }
+
+  @Test
+  void theAppAddsAConsent() {
+    signUp();
+    UUID accountId = auth.takeTicket(signIn("basic", key).value(), key).accountId();
+
+    consents.add(accountId, "BIOMETRIC", "2026-12", "device", "10.0.0.1");
+
+    assertThat(consentCount(accountId)).isEqualTo(2);
+  }
+
+  @Test
   void theNumberFindsEveryAccountOpenedWithIt() {
     signUp();
     UUID first = auth.takeTicket(signIn("basic", key).value(), key).accountId();
@@ -534,6 +609,14 @@ class PhoneAuthIT {
         .sql("SELECT id FROM auth.session WHERE key_thumbprint = :key AND ended_at IS NULL")
         .param("key", phoneKey)
         .query(UUID.class)
+        .single();
+  }
+
+  private int consentCount(UUID accountId) {
+    return JdbcClient.create(dataSource)
+        .sql("SELECT count(*) FROM auth.consent WHERE account_id = :account")
+        .param("account", accountId)
+        .query(Integer.class)
         .single();
   }
 

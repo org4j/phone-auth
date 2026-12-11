@@ -24,12 +24,23 @@ implementation libs.phoneAuth
 | delete the account, withdraw consent | the level rule; deletion also takes a code and the password. The account closes and its number is free |
 | take a ticket, check a refresh | for the token server, before it issues or refreshes tokens |
 
+The app's own work goes through two more services, so it never writes this library's tables:
+
+| Service | What the app does with it |
+|---|---|
+| `AuthAccountService` | find an open account (its language and highest level), close it for a reason |
+| `AuthSessionService` | find an open session by id, by account and key, or by key; end one phone's session or all of an account's; raise a session's level |
+| `AuthPhoneService` | find an account's phone: its DPoP key and device id |
+| `AuthConsentService` | record a consent |
+
 ## Seams
 
 | Seam | The app gives |
 |---|---|
 | `CodeChannel` | one per SMS provider: sends a code |
 | `Assurance` | a session's level, and whether a recovery's proof is enough; by default level 1 |
+
+The app replaces `PhoneAuth` or any of the four services by declaring its own bean.
 
 Everything else is a setting: consents, texts, password and lockout rules, test numbers.
 
@@ -39,9 +50,20 @@ The account (credentials only), its phones, sessions, consents and request ids l
 own schema: its changelog includes this library's. Codes, step tokens and tickets live in Valkey.
 The app links its own data to the account's id.
 
+The app writes these tables only through the services above. Its own queries may join these
+columns, read-only:
+
+| Table | Columns |
+|---|---|
+| `account` | `id`, `language`, `created_at`, `closed_at` |
+| `phone` | `id`, `account_id`, `key_thumbprint`, `device_id`, `created_at` |
+| `session` | `account_id`, `phone_id`, `level`, `ended_at` |
+
 ## Events
 
-Published once each change has committed: `AccountOpened`, `SignedIn`, `SignedOut`,
-`PasswordChanged`, `SignInLocked` and `AccountClosed`. The app sends its own messages from them,
-such as an alert after a sign-in. With scheduling on (`@EnableScheduling`), request ids older than
+Published as each change is made: `AccountOpened`, `SignedIn`, `SignedOut`, `PasswordChanged`,
+`SignInLocked`, `AccountClosed`, `SessionEnded` and `LevelRaised`. A change made inside the app's
+own transaction is published before that transaction commits: a listener that must act only after
+the commit uses `@TransactionalEventListener`. The app sends its own messages from them, such as an
+alert after a sign-in. With scheduling on (`@EnableScheduling`), request ids older than
 their lifetime are forgotten every hour.

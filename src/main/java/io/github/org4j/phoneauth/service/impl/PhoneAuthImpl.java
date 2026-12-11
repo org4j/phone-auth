@@ -9,10 +9,10 @@ import io.github.org4j.otp.OtpExceptionStatus;
 import io.github.org4j.otp.OtpRequest;
 import io.github.org4j.otp.OtpService;
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
+import io.github.org4j.phoneauth.crypto.KeyedHash;
 import io.github.org4j.phoneauth.enums.Closure;
 import io.github.org4j.phoneauth.enums.Flow;
 import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
-import io.github.org4j.phoneauth.event.AccountClosed;
 import io.github.org4j.phoneauth.event.AccountOpened;
 import io.github.org4j.phoneauth.event.PasswordChanged;
 import io.github.org4j.phoneauth.event.SignInLocked;
@@ -30,8 +30,12 @@ import io.github.org4j.phoneauth.model.SignIn;
 import io.github.org4j.phoneauth.model.SignUp;
 import io.github.org4j.phoneauth.model.Step;
 import io.github.org4j.phoneauth.model.Ticket;
-import io.github.org4j.phoneauth.repository.Store;
+import io.github.org4j.phoneauth.repository.AccountRepository;
+import io.github.org4j.phoneauth.repository.ConsentRepository;
+import io.github.org4j.phoneauth.repository.PhoneRepository;
+import io.github.org4j.phoneauth.repository.SessionRepository;
 import io.github.org4j.phoneauth.service.Assurance;
+import io.github.org4j.phoneauth.service.AuthAccountService;
 import io.github.org4j.phoneauth.service.CodeChannel;
 import io.github.org4j.phoneauth.service.PhoneAuth;
 import java.time.Duration;
@@ -48,15 +52,21 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Slf4j
-public final class DefaultPhoneAuth implements PhoneAuth {
+final class PhoneAuthImpl implements PhoneAuth {
 
   private final OtpService otp;
   private final Duration codeLifetime;
   private final Map<String, CodeChannel> channels = new HashMap<>();
   private final Assurance assurance;
-  private final Store store;
+  private final AccountRepository accounts;
+  private final PhoneRepository phones;
+  private final SessionRepository sessions;
+  private final ConsentRepository consents;
+  private final TransactionTemplate transaction;
+  private final AuthAccountService authAccounts;
   private final KeyedHash hash;
   private final Passwords passwords;
   private final PasswordLockout lockout;
@@ -66,14 +76,19 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   private final Set<String> testNumbers;
   private final @Nullable String testCode;
 
-  private record Caller(Store.Session session, Store.Account account) {}
+  private record Caller(SessionRepository.Row session, AccountRepository.Row account) {}
 
-  public DefaultPhoneAuth(
+  PhoneAuthImpl(
       OtpService otp,
       Duration codeLifetime,
       List<CodeChannel> channels,
       Assurance assurance,
-      Store store,
+      AccountRepository accounts,
+      PhoneRepository phones,
+      SessionRepository sessions,
+      ConsentRepository consents,
+      TransactionTemplate transaction,
+      AuthAccountService authAccounts,
       KeyedHash hash,
       Passwords passwords,
       PasswordLockout lockout,
@@ -86,7 +101,12 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     this.codeLifetime = codeLifetime;
     channels.forEach(channel -> this.channels.put(channel.name(), channel));
     this.assurance = assurance;
-    this.store = store;
+    this.accounts = accounts;
+    this.phones = phones;
+    this.sessions = sessions;
+    this.consents = consents;
+    this.transaction = transaction;
+    this.authAccounts = authAccounts;
     this.hash = hash;
     this.passwords = passwords;
     this.lockout = lockout;
@@ -125,7 +145,8 @@ public final class DefaultPhoneAuth implements PhoneAuth {
             () ->
                 otp.verifyForStep(
                     otpRequest(check.flow(), numberHash, check.key(), null), check.code()));
-    return new Step(step.token(), step.expiresAt(), store.hasAccount(numberHash));
+    return new Step(
+        step.token(), step.expiresAt(), accounts.existsOpenByPhoneNumberHash(numberHash));
   }
 
   @Override
@@ -143,17 +164,18 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     String numberHash = hash.of(signIn.phoneNumber());
     lockout.refuseWhileLocked(numberHash);
     Proof proof = spend(Flow.SIGN_IN, numberHash, signIn.key(), signIn.stepToken());
-    Store.Account account = store.account(numberHash).orElse(null);
+    AccountRepository.Row account = accounts.findOpenByPhoneNumberHash(numberHash).orElse(null);
     if (account == null) {
       passwords.spendTimeOf(signIn.password());
       throw wrongPassword(numberHash, null, signIn.phoneNumber(), signIn.language());
     }
     requirePassword(account, signIn.phoneNumber(), signIn.language(), signIn.password());
     if (passwords.outdated(account.passwordHash())) {
-      store.setPassword(account.id(), passwords.hash(passwords.accepted(signIn.password())));
+      accounts.updatePasswordHashById(
+          account.id(), passwords.hash(passwords.accepted(signIn.password())));
     }
-    Store.Session session =
-        store.signIn(
+    SessionRepository.Row session =
+        startSession(
             account,
             signIn.key(),
             signIn.deviceId(),
@@ -164,16 +186,14 @@ public final class DefaultPhoneAuth implements PhoneAuth {
 
   @Override
   public void signOut(UUID accountId, String key) {
-    store.endSession(accountId, key);
+    sessions.updateEndedAtByAccountIdAndKeyThumbprint(accountId, key);
     events.publishEvent(new SignedOut(accountId, key));
   }
 
-  // The level, the lockout and the new password are checked before the step token is spent; a
-  // wrong current password is spent with it, and counts toward the lockout.
   @Override
   public void changePassword(PasswordChange change) {
     Caller caller = caller(change.accountId(), change.key());
-    Store.Account account = caller.account();
+    AccountRepository.Row account = caller.account();
     idempotency.run(
         change.key(),
         change.requestId().toString(),
@@ -194,14 +214,18 @@ public final class DefaultPhoneAuth implements PhoneAuth {
                   change.stepToken()),
               account);
           requirePassword(account, null, null, change.currentPassword());
-          store.changePassword(
-              account.id(), passwords.hash(newPassword), change.key(), change.endOtherSessions());
+          String passwordHash = passwords.hash(newPassword);
+          transaction.executeWithoutResult(
+              status -> {
+                accounts.updatePasswordHashById(account.id(), passwordHash);
+                if (change.endOtherSessions()) {
+                  sessions.updateEndedAtByAccountIdExceptKeyThumbprint(account.id(), change.key());
+                }
+              });
           events.publishEvent(new PasswordChanged(account.id(), false));
         });
   }
 
-  // The new password is checked before the step token is spent; whether the proof is enough
-  // depends on the account's highest level, which only the step's proof can tell.
   @Override
   public Ticket recoverPassword(Recovery recovery) {
     String numberHash = hash.of(recovery.phoneNumber());
@@ -228,17 +252,18 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   }
 
   private Ticket recover(Recovery recovery, String numberHash, String newPassword, Proof proof) {
-    Store.Account account =
-        store
-            .account(numberHash)
+    AccountRepository.Row account =
+        accounts
+            .findOpenByPhoneNumberHash(numberHash)
             .orElseThrow(() -> new GeneralException(PhoneAuthExceptionStatus.CREDENTIALS_INVALID));
     if (!assurance.recovers(proof, account.highestLevel())) {
       throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
     }
     int level = level(proof, account.id(), recovery.phoneNumber(), recovery.language());
-    store.setPassword(account.id(), passwords.hash(newPassword));
+    accounts.updatePasswordHashById(account.id(), passwords.hash(newPassword));
     lockout.succeeded(numberHash);
-    Store.Session session = store.signIn(account, recovery.key(), recovery.deviceId(), level);
+    SessionRepository.Row session =
+        startSession(account, recovery.key(), recovery.deviceId(), level);
     events.publishEvent(new PasswordChanged(account.id(), true));
     events.publishEvent(signedIn(account, session, recovery.phoneNumber()));
     return tickets.issue(session);
@@ -247,13 +272,13 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   @Override
   public void changeLanguage(UUID accountId, String key, Locale language) {
     caller(accountId, key);
-    store.setLanguage(accountId, language.toLanguageTag());
+    accounts.updateLanguageById(accountId, language.toLanguageTag());
   }
 
   @Override
   public void deleteAccount(Deletion deletion) {
     Caller caller = caller(deletion.accountId(), deletion.key());
-    Store.Account account = caller.account();
+    AccountRepository.Row account = caller.account();
     idempotency.run(
         deletion.key(),
         deletion.requestId().toString(),
@@ -266,21 +291,19 @@ public final class DefaultPhoneAuth implements PhoneAuth {
               spend(Flow.DELETION, account.phoneNumberHash(), deletion.key(), deletion.stepToken()),
               account);
           requirePassword(account, null, null, deletion.password());
-          store.close(account.id());
-          events.publishEvent(new AccountClosed(account.id(), Closure.DELETED));
+          authAccounts.close(account.id(), Closure.DELETED);
         });
   }
 
   @Override
   public List<UUID> accountIds(String phoneNumber) {
-    return store.accountIds(hash.of(phoneNumber));
+    return accounts.findIdsByPhoneNumberHash(hash.of(phoneNumber));
   }
 
   @Override
   public void withdrawConsent(UUID accountId, String key) {
     requireLevel(caller(accountId, key));
-    store.close(accountId);
-    events.publishEvent(new AccountClosed(accountId, Closure.CONSENT_WITHDRAWN));
+    authAccounts.close(accountId, Closure.CONSENT_WITHDRAWN);
   }
 
   @Override
@@ -290,7 +313,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
 
   @Override
   public Claims checkRefresh(UUID accountId, UUID sessionId, String key) {
-    Store.Session session = openSession(sessionId, key);
+    SessionRepository.Row session = openSession(sessionId, key);
     if (!session.accountId().equals(accountId)) {
       throw new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID);
     }
@@ -339,11 +362,9 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     return issued.expiresAt();
   }
 
-  // The number and the password are checked before the step token is spent, so a refused
-  // sign-up can be corrected and sent again with the same token.
   private void open(SignUp signUp, String numberHash) {
     String password = passwords.accepted(signUp.password());
-    if (store.hasAccount(numberHash)) {
+    if (accounts.existsOpenByPhoneNumberHash(numberHash)) {
       throw new GeneralException(PhoneAuthExceptionStatus.ACCOUNT_EXISTS);
     }
     Proof proof = spend(Flow.SIGN_UP, numberHash, signUp.key(), signUp.stepToken());
@@ -351,21 +372,25 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     if (!proof.channel().equals(PhoneAuthConstants.TEST_CHANNEL)) {
       assurance.admit(proof, accountId, signUp.phoneNumber());
     }
-    Store.Account account =
-        new Store.Account(
+    AccountRepository.Row account =
+        new AccountRepository.Row(
             accountId,
             numberHash,
             passwords.hash(password),
             signUp.language().toLanguageTag(),
             PhoneAuthConstants.FIRST_LEVEL);
     try {
-      store.open(
-          account,
-          signUp.key(),
-          signUp.deviceId(),
-          signUp.consentKind(),
-          signUp.consentVersion(),
-          signUp.address());
+      transaction.executeWithoutResult(
+          status -> {
+            accounts.insert(account);
+            phones.insert(account.id(), signUp.key(), signUp.deviceId());
+            consents.insert(
+                account.id(),
+                signUp.consentKind(),
+                signUp.consentVersion(),
+                signUp.deviceId(),
+                signUp.address());
+          });
     } catch (DataIntegrityViolationException e) {
       throw new GeneralException(PhoneAuthExceptionStatus.ACCOUNT_EXISTS);
     }
@@ -373,7 +398,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   }
 
   private void requirePassword(
-      Store.Account account,
+      AccountRepository.Row account,
       @Nullable String phoneNumber,
       @Nullable Locale language,
       String password) {
@@ -383,7 +408,6 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     lockout.succeeded(account.phoneNumberHash());
   }
 
-  // Counts the wrong password; the answer is the same whether or not the number has an account.
   private GeneralException wrongPassword(
       String numberHash,
       @Nullable UUID accountId,
@@ -396,13 +420,13 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   }
 
   private Caller caller(UUID accountId, String key) {
-    Store.Session session =
-        store
-            .openSession(accountId, key)
+    SessionRepository.Row session =
+        sessions
+            .findOpenByAccountIdAndKeyThumbprint(accountId, key)
             .orElseThrow(() -> new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID));
-    Store.Account account =
-        store
-            .account(accountId)
+    AccountRepository.Row account =
+        accounts
+            .findOpenById(accountId)
             .orElseThrow(() -> new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID));
     return new Caller(session, account);
   }
@@ -413,7 +437,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
         : assurance.level(proof, accountId, phoneNumber, language);
   }
 
-  private void requireConfirmed(Proof proof, Store.Account account) {
+  private void requireConfirmed(Proof proof, AccountRepository.Row account) {
     if (!assurance.confirms(proof, account.highestLevel())) {
       throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
     }
@@ -433,11 +457,29 @@ public final class DefaultPhoneAuth implements PhoneAuth {
     return new Proof(note.substring(0, at), UUID.fromString(note.substring(at + 1)));
   }
 
-  private Store.Session openSession(UUID sessionId, String key) {
-    return store
-        .openSession(sessionId)
+  private SessionRepository.Row openSession(UUID sessionId, String key) {
+    return sessions
+        .findOpenById(sessionId)
         .filter(session -> session.key().equals(key))
         .orElseThrow(() -> new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID));
+  }
+
+  private SessionRepository.Row startSession(
+      AccountRepository.Row account, String key, String deviceId, int level) {
+    return Objects.requireNonNull(
+        transaction.execute(
+            status -> {
+              UUID phone =
+                  phones
+                      .findIdByAccountIdAndKeyThumbprint(account.id(), key)
+                      .orElseGet(() -> phones.insert(account.id(), key, deviceId));
+              sessions.updateEndedAtByKeyThumbprint(key);
+              SessionRepository.Row session =
+                  new SessionRepository.Row(UUID.randomUUID(), account.id(), phone, key, level);
+              sessions.insert(session);
+              accounts.updateHighestLevelById(account.id(), level);
+              return session;
+            }));
   }
 
   private String requestHash(String operation, Flow flow, String numberHash, String detail) {
@@ -446,7 +488,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
   }
 
   private static SignedIn signedIn(
-      Store.Account account, Store.Session session, String phoneNumber) {
+      AccountRepository.Row account, SessionRepository.Row session, String phoneNumber) {
     return new SignedIn(
         account.id(),
         session.id(),
@@ -455,7 +497,7 @@ public final class DefaultPhoneAuth implements PhoneAuth {
         session.level());
   }
 
-  private static Claims claims(Store.Session session) {
+  private static Claims claims(SessionRepository.Row session) {
     return new Claims(session.accountId(), session.phoneId(), session.id(), session.level());
   }
 
