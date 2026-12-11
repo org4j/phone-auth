@@ -1,34 +1,6 @@
 org4j:
   error:
     codes:
-      CODE_INVALID:
-        http-code: 400
-        title: code-invalid
-        is-loggable: false
-        message-en: "The code is wrong or expired. Ask for a new one."
-        message-ru: "Код неверный или истёк. Запросите новый."
-        message-uz: "Kod notöğri yoki uning muddati ötgan. Iltimos, yangi kod sörang."
-      CODE_LOCKED:
-        http-code: 429
-        title: code-locked
-        is-loggable: false
-        message-en: "Too many wrong codes. Wait and try again."
-        message-ru: "Слишком много неверных кодов. Подождите и повторите."
-        message-uz: "Notöğri kod juda köp marta kiritildi. Birozdan keyin qayta urinib köring."
-      CODE_TOO_SOON:
-        http-code: 429
-        title: code-too-soon
-        is-loggable: false
-        message-en: "A new code can’t be sent yet. Wait and try again."
-        message-ru: "Новый код пока нельзя отправить. Подождите и повторите."
-        message-uz: "Yangi kodni hozirça yuborib bölmaydi. Birozdan keyin qayta urinib köring."
-      STEP_INVALID:
-        http-code: 400
-        title: step-invalid
-        is-loggable: false
-        message-en: "This step has ended. Start again with a new code."
-        message-ru: "Этот шаг завершён. Начните заново с нового кода."
-        message-uz: "Bu bosqiçning muddati tugadi. Yangi kod olib, qaytadan boşlang."
       PROVIDER_UNAVAILABLE:
         http-code: 503
         title: provider-unavailable

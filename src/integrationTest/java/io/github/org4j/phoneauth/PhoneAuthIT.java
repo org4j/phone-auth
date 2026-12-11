@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.org4j.error.exception.GeneralException;
+import io.github.org4j.error.exception.StatusThrowable;
+import io.github.org4j.otp.OtpExceptionStatus;
 import io.github.org4j.phoneauth.TestApp.Recording;
 import io.github.org4j.phoneauth.enums.Closure;
 import io.github.org4j.phoneauth.enums.Flow;
@@ -188,7 +190,7 @@ class PhoneAuthIT {
     auth.takeTicket(signIn("strong", key).value(), key);
     Proof proof = auth.takeStep(Flow.RECOVERY, number, key, step(Flow.RECOVERY, "basic", key));
     refused(
-        PhoneAuthExceptionStatus.STEP_INVALID,
+        OtpExceptionStatus.OTP_STEP_INVALID,
         () -> auth.takeStep(Flow.RECOVERY, number, key, "spent"));
 
     refused(
@@ -628,7 +630,7 @@ class PhoneAuthIT {
         .single();
   }
 
-  private static void refused(PhoneAuthExceptionStatus status, ThrowingCallable call) {
+  private static void refused(StatusThrowable status, ThrowingCallable call) {
     assertThatThrownBy(call)
         .isInstanceOfSatisfying(
             GeneralException.class, e -> assertThat(e.getStatus()).isEqualTo(status));

@@ -7,7 +7,7 @@ dependencies {
     api platform(libs.spring.boot.bom)
     runtimeOnly libs.config
     api libs.error
-    implementation libs.otp
+    api libs.otp
     implementation libs.valkey
     implementation libs.idempotency
     implementation libs.spring.jdbc

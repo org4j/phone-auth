@@ -24,6 +24,10 @@ implementation libs.phoneAuth
 | delete the account, withdraw consent | the level rule; deletion also takes a code and the password. The account closes and its number is free |
 | take a ticket, check a refresh | for the token server, before it issues or refreshes tokens |
 
+A refusal is a `GeneralException`: a wrong, expired or too frequent code and a bad step token come as
+the otp library's own `OTP_…` errors, with their status and messages; the rest as
+`PhoneAuthExceptionStatus`.
+
 The app's own work goes through two more services, so it never writes this library's tables:
 
 | Service | What the app does with it |
