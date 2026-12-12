@@ -5,6 +5,7 @@ import io.github.org4j.attestation.service.KeyAttestations;
 import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
 import io.github.org4j.phoneauth.crypto.KeyedHash;
+import io.github.org4j.phoneauth.entity.DeviceChallenge;
 import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.model.Challenge;
 import io.github.org4j.phoneauth.model.DeviceKey;
@@ -58,7 +59,7 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
     random.nextBytes(bytes);
     String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     Instant expiresAt = Instant.now().plus(PhoneAuthConstants.CHALLENGE_LIFETIME);
-    challenges.insert(hash.of(challenge), keyThumbprint, expiresAt);
+    challenges.saveAndFlush(new DeviceChallenge(hash.of(challenge), keyThumbprint, expiresAt));
     return new Challenge(challenge, expiresAt);
   }
 
@@ -88,7 +89,7 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
                 });
     attestation.verify(publicKey, deviceKey.attestation(), bound(keyThumbprint, publicKey));
     // A concurrent registration won: only the same key is accepted.
-    if (keys.insert(phoneId, deviceKey.publicKey(), deviceKey.attestation()) == 0
+    if (keys.insert(phoneId, deviceKey.publicKey(), deviceKey.attestation(), Instant.now()) == 0
         && !keys.findPublicKeyByPhoneId(phoneId).orElseThrow().equals(deviceKey.publicKey())) {
       throw invalid();
     }
@@ -96,7 +97,8 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
 
   @Override
   public void sign(Session session, String keyThumbprint, String challenge, String signature) {
-    if (challenges.deleteUnexpiredByChallengeHashAndKeyThumbprint(hash.of(challenge), keyThumbprint)
+    if (challenges.deleteUnexpiredByChallengeHashAndKeyThumbprint(
+            hash.of(challenge), keyThumbprint, Instant.now())
         == 0) {
       throw invalid();
     }
@@ -106,7 +108,7 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
     if (!verified(publicKey(registered), challenge, signature)) {
       throw invalid();
     }
-    signatures.upsert(session.id());
+    signatures.upsert(session.id(), Instant.now());
   }
 
   @Override
@@ -158,6 +160,6 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
 
   @Override
   public void purgeExpiredChallenges() {
-    challenges.deleteExpired();
+    challenges.deleteExpired(Instant.now());
   }
 }

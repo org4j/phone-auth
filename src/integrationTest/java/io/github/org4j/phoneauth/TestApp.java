@@ -2,6 +2,7 @@ package io.github.org4j.phoneauth;
 
 import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.persistence.EnableModulePersistence;
+import io.github.org4j.phoneauth.entity.Account;
 import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.model.Code;
 import io.github.org4j.phoneauth.model.Proof;
@@ -25,7 +26,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
     schema = "auth",
     prefix = "app.db.auth",
     changelog = "db/changelog/auth.yaml",
-    entities = TestApp.class)
+    entities = Account.class)
 class TestApp {
 
   static final class Recording implements CodeChannel {

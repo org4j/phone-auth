@@ -2,11 +2,12 @@ package io.github.org4j.phoneauth.service.impl;
 
 import io.github.org4j.phoneauth.enums.Closure;
 import io.github.org4j.phoneauth.event.AccountClosed;
+import io.github.org4j.phoneauth.mapper.PhoneAuthMapper;
 import io.github.org4j.phoneauth.model.Account;
 import io.github.org4j.phoneauth.repository.AccountRepository;
 import io.github.org4j.phoneauth.repository.SessionRepository;
 import io.github.org4j.phoneauth.service.AuthAccountService;
-import java.util.Locale;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -32,14 +33,7 @@ public final class AuthAccountServiceImpl implements AuthAccountService {
 
   @Override
   public Optional<Account> findOpen(UUID accountId) {
-    return accounts
-        .findOpenById(accountId)
-        .map(
-            account ->
-                new Account(
-                    account.id(),
-                    Locale.forLanguageTag(account.language()),
-                    account.highestLevel()));
+    return accounts.findByIdAndClosedAtIsNull(accountId).map(PhoneAuthMapper::account);
   }
 
   @Override
@@ -48,10 +42,11 @@ public final class AuthAccountServiceImpl implements AuthAccountService {
         Boolean.TRUE.equals(
             transaction.execute(
                 status -> {
-                  if (!accounts.updateClosedAtById(accountId)) {
+                  Instant now = Instant.now();
+                  if (accounts.updateClosedAtById(accountId, now) == 0) {
                     return false;
                   }
-                  sessions.updateEndedAtByAccountId(accountId);
+                  sessions.updateEndedAtByAccountId(accountId, now);
                   return true;
                 }));
     if (closed) {

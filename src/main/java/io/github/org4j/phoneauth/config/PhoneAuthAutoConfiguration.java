@@ -36,6 +36,7 @@ import io.github.org4j.phoneauth.service.impl.Passwords;
 import io.github.org4j.phoneauth.service.impl.PhoneAuthImpl;
 import io.github.org4j.phoneauth.service.impl.Tickets;
 import io.github.org4j.valkey.ValkeyKeys;
+import jakarta.persistence.EntityManagerFactory;
 import java.time.Clock;
 import java.util.List;
 import javax.sql.DataSource;
@@ -47,6 +48,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
+import org.springframework.data.jpa.repository.support.JpaRepositoryFactoryBean;
+import org.springframework.data.repository.Repository;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -93,15 +97,13 @@ public class PhoneAuthAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   AuthPhoneService authPhoneService(PhoneAuthProperties properties, BeanFactory beans) {
-    return new AuthPhoneServiceImpl(
-        new PhoneRepository(properties.schema(), dataSource(properties, beans)));
+    return new AuthPhoneServiceImpl(repository(PhoneRepository.class, properties, beans));
   }
 
   @Bean
   @ConditionalOnMissingBean
   AuthConsentService authConsentService(PhoneAuthProperties properties, BeanFactory beans) {
-    return new AuthConsentServiceImpl(
-        new ConsentRepository(properties.schema(), dataSource(properties, beans)));
+    return new AuthConsentServiceImpl(repository(ConsentRepository.class, properties, beans));
   }
 
   @Bean
@@ -109,9 +111,9 @@ public class PhoneAuthAutoConfiguration {
   AuthDeviceKeyService authDeviceKeyService(
       PhoneAuthProperties properties, BeanFactory beans, KeyAttestations attestations) {
     return new AuthDeviceKeyServiceImpl(
-        new DeviceKeyRepository(properties.schema(), dataSource(properties, beans)),
-        challenges(properties, beans),
-        new SessionSignatureRepository(properties.schema(), dataSource(properties, beans)),
+        repository(DeviceKeyRepository.class, properties, beans),
+        repository(DeviceChallengeRepository.class, properties, beans),
+        repository(SessionSignatureRepository.class, properties, beans),
         attestations,
         new KeyedHash(properties.hashSecret()));
   }
@@ -142,9 +144,9 @@ public class PhoneAuthAutoConfiguration {
         channels,
         assurance,
         accounts(properties, beans),
-        new PhoneRepository(properties.schema(), dataSource(properties, beans)),
+        repository(PhoneRepository.class, properties, beans),
         sessions(properties, beans),
-        new ConsentRepository(properties.schema(), dataSource(properties, beans)),
+        repository(ConsentRepository.class, properties, beans),
         transaction(properties, beans),
         authAccounts,
         hash,
@@ -171,17 +173,24 @@ public class PhoneAuthAutoConfiguration {
         Clock.systemUTC());
   }
 
-  private static DeviceChallengeRepository challenges(
-      PhoneAuthProperties properties, BeanFactory beans) {
-    return new DeviceChallengeRepository(properties.schema(), dataSource(properties, beans));
-  }
-
   private static AccountRepository accounts(PhoneAuthProperties properties, BeanFactory beans) {
-    return new AccountRepository(properties.schema(), dataSource(properties, beans));
+    return repository(AccountRepository.class, properties, beans);
   }
 
   private static SessionRepository sessions(PhoneAuthProperties properties, BeanFactory beans) {
-    return new SessionRepository(properties.schema(), dataSource(properties, beans));
+    return repository(SessionRepository.class, properties, beans);
+  }
+
+  private static <R extends Repository<E, I>, E, I> R repository(
+      Class<R> type, PhoneAuthProperties properties, BeanFactory beans) {
+    JpaRepositoryFactoryBean<R, E, I> factory = new JpaRepositoryFactoryBean<>(type);
+    factory.setEntityManager(
+        SharedEntityManagerCreator.createSharedEntityManager(
+            beans.getBean(properties.entityManagerFactory(), EntityManagerFactory.class)));
+    factory.setTransactionManager(properties.transactionManager());
+    factory.setBeanFactory(beans);
+    factory.afterPropertiesSet();
+    return factory.getObject();
   }
 
   private static TransactionTemplate transaction(

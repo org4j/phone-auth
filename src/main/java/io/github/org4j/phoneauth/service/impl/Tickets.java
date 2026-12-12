@@ -3,9 +3,9 @@ package io.github.org4j.phoneauth.service.impl;
 import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
 import io.github.org4j.phoneauth.crypto.KeyedHash;
+import io.github.org4j.phoneauth.entity.Session;
 import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.model.Ticket;
-import io.github.org4j.phoneauth.repository.SessionRepository;
 import io.github.org4j.valkey.ValkeyKeys;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -24,17 +24,17 @@ public final class Tickets {
     this.hash = hash;
   }
 
-  Ticket issue(SessionRepository.Row session) {
+  Ticket issue(Session session) {
     byte[] bytes = new byte[PhoneAuthConstants.TICKET_BYTES];
     RANDOM.nextBytes(bytes);
     String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     valkey.put(
         PhoneAuthConstants.TICKET,
         hash.of(ticket),
-        session.id() + PhoneAuthConstants.SEPARATOR + session.key(),
+        session.getId() + PhoneAuthConstants.SEPARATOR + session.getKeyThumbprint(),
         PhoneAuthConstants.TICKET_LIFETIME);
     return new Ticket(
-        ticket, Instant.now().plus(PhoneAuthConstants.TICKET_LIFETIME), session.level());
+        ticket, Instant.now().plus(PhoneAuthConstants.TICKET_LIFETIME), session.getLevel());
   }
 
   UUID take(String ticket, String key) {

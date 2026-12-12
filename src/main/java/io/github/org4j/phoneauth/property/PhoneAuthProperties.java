@@ -20,7 +20,9 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param schema the app's schema that includes {@code db/changelog/platform-phone-auth.yaml}
  * @param dataSource the name of the app's data source bean for that schema
- * @param transactionManager the name of the app's transaction manager bean for that schema
+ * @param transactionManager the name of the app's JPA transaction manager bean for that schema
+ * @param entityManagerFactory the name of the app's entity manager factory bean for that schema; it
+ *     names {@code io.github.org4j.phoneauth.entity.Account} among its entities
  * @param hashSecret the key of the hash that numbers, requests and tickets are kept as
  * @param requestIdLifetime how long a request id answers a repeat with the first answer
  * @param passwords the Argon2id parameters and the lockout of wrong passwords
@@ -33,6 +35,7 @@ public record PhoneAuthProperties(
     @NotBlank String schema,
     @NotBlank String dataSource,
     @NotBlank String transactionManager,
+    @NotBlank String entityManagerFactory,
     @NotBlank String hashSecret,
     @NotNull @DurationMin(hours = 1) @DefaultValue("24h") Duration requestIdLifetime,
     @NotNull @Valid @DefaultValue Passwords passwords,

@@ -1,98 +1,50 @@
 package io.github.org4j.phoneauth.repository;
 
-import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
-import java.sql.Timestamp;
+import io.github.org4j.phoneauth.entity.Account;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import javax.sql.DataSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class AccountRepository {
+public interface AccountRepository extends Repository<Account, UUID> {
 
-  public record Row(
-      UUID id, String phoneNumberHash, String passwordHash, String language, int highestLevel) {}
+  boolean existsByPhoneNumberHashAndClosedAtIsNull(String phoneNumberHash);
 
-  private final String schema;
-  private final JdbcClient jdbc;
+  Optional<Account> findByPhoneNumberHashAndClosedAtIsNull(String phoneNumberHash);
 
-  public AccountRepository(String schema, DataSource dataSource) {
-    this.schema = schema;
-    this.jdbc = JdbcClient.create(dataSource);
-  }
+  Optional<Account> findByIdAndClosedAtIsNull(UUID id);
 
-  public boolean existsOpenByPhoneNumberHash(String phoneNumberHash) {
-    return jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_OPEN_EXISTS))
-        .param("hash", phoneNumberHash)
-        .query(Boolean.class)
-        .single();
-  }
+  @Query(
+      "select a.id from Account a where a.phoneNumberHash = :phoneNumberHash"
+          + " order by a.createdAt desc")
+  List<UUID> findIdsByPhoneNumberHash(@Param("phoneNumberHash") String phoneNumberHash);
 
-  public Optional<Row> findOpenByPhoneNumberHash(String phoneNumberHash) {
-    return jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_OPEN_BY_HASH))
-        .param("hash", phoneNumberHash)
-        .query(Row.class)
-        .optional();
-  }
+  Account saveAndFlush(Account account);
 
-  public List<UUID> findIdsByPhoneNumberHash(String phoneNumberHash) {
-    return jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_IDS_BY_HASH))
-        .param("hash", phoneNumberHash)
-        .query((row, n) -> row.getObject("id", UUID.class))
-        .list();
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query("update Account a set a.passwordHash = :passwordHash where a.id = :id")
+  void updatePasswordHashById(@Param("id") UUID id, @Param("passwordHash") String passwordHash);
 
-  public Optional<Row> findOpenById(UUID id) {
-    return jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_OPEN_BY_ID))
-        .param("id", id)
-        .query(Row.class)
-        .optional();
-  }
-
-  public void insert(Row account) {
-    jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_INSERT))
-        .param("id", account.id())
-        .param("hash", account.phoneNumberHash())
-        .param("password", account.passwordHash())
-        .param("language", account.language())
-        .param("level", account.highestLevel())
-        .param("now", now())
-        .update();
-  }
-
-  public void updatePasswordHashById(UUID id, String passwordHash) {
-    jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_PASSWORD))
-        .param("id", id)
-        .param("password", passwordHash)
-        .update();
-  }
-
-  public void updateLanguageById(UUID id, String language) {
-    jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_LANGUAGE))
-        .param("id", id)
-        .param("language", language)
-        .update();
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query("update Account a set a.language = :language where a.id = :id")
+  void updateLanguageById(@Param("id") UUID id, @Param("language") String language);
 
   // Raises only: a lower level leaves the highest one as it is.
-  public void updateHighestLevelById(UUID id, int level) {
-    jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_RAISE)).param("id", id).param("level", level).update();
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      "update Account a set a.highestLevel = :level where a.id = :id and a.highestLevel < :level")
+  void updateHighestLevelById(@Param("id") UUID id, @Param("level") int level);
 
-  public boolean updateClosedAtById(UUID id) {
-    return jdbc.sql(sql(PhoneAuthConstants.ACCOUNT_CLOSE))
-            .param("id", id)
-            .param("now", now())
-            .update()
-        > 0;
-  }
-
-  private String sql(String template) {
-    return template.formatted(schema);
-  }
-
-  private static Timestamp now() {
-    return Timestamp.from(Instant.now());
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query("update Account a set a.closedAt = :now where a.id = :id and a.closedAt is null")
+  int updateClosedAtById(@Param("id") UUID id, @Param("now") Instant now);
 }

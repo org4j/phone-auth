@@ -1,40 +1,29 @@
 package io.github.org4j.phoneauth.repository;
 
-import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
-import java.sql.Timestamp;
+import io.github.org4j.phoneauth.entity.DeviceChallenge;
 import java.time.Instant;
-import javax.sql.DataSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class DeviceChallengeRepository {
+public interface DeviceChallengeRepository extends Repository<DeviceChallenge, String> {
 
-  private final String schema;
-  private final JdbcClient jdbc;
+  DeviceChallenge saveAndFlush(DeviceChallenge challenge);
 
-  public DeviceChallengeRepository(String schema, DataSource dataSource) {
-    this.schema = schema;
-    this.jdbc = JdbcClient.create(dataSource);
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      "delete from DeviceChallenge c where c.challengeHash = :challengeHash"
+          + " and c.keyThumbprint = :keyThumbprint and c.expiresAt > :now")
+  int deleteUnexpiredByChallengeHashAndKeyThumbprint(
+      @Param("challengeHash") String challengeHash,
+      @Param("keyThumbprint") String keyThumbprint,
+      @Param("now") Instant now);
 
-  public void insert(String challengeHash, String key, Instant expiresAt) {
-    jdbc.sql(PhoneAuthConstants.CHALLENGE_INSERT.formatted(schema))
-        .param("hash", challengeHash)
-        .param("key", key)
-        .param("expires", Timestamp.from(expiresAt))
-        .update();
-  }
-
-  public int deleteUnexpiredByChallengeHashAndKeyThumbprint(String challengeHash, String key) {
-    return jdbc.sql(PhoneAuthConstants.CHALLENGE_SPEND.formatted(schema))
-        .param("hash", challengeHash)
-        .param("key", key)
-        .param("now", Timestamp.from(Instant.now()))
-        .update();
-  }
-
-  public void deleteExpired() {
-    jdbc.sql(PhoneAuthConstants.CHALLENGE_PURGE.formatted(schema))
-        .param("now", Timestamp.from(Instant.now()))
-        .update();
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query("delete from DeviceChallenge c where c.expiresAt <= :now")
+  void deleteExpired(@Param("now") Instant now);
 }

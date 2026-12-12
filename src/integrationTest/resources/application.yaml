@@ -17,6 +17,7 @@ org4j:
     schema: auth
     data-source: authDataSource
     transaction-manager: authTransactionManager
+    entity-manager-factory: authEntityManagerFactory
     hash-secret: test
     passwords:
       wrong-allowed: 3
