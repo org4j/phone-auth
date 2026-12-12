@@ -68,6 +68,7 @@ public final class PhoneAuthImpl implements PhoneAuth {
   private final PasswordLockout lockout;
   private final Tickets tickets;
   private final Idempotency idempotency;
+  private final Duration requestIdLifetime;
   private final ApplicationEventPublisher events;
   private final Set<String> testNumbers;
   private final @Nullable String testCode;
@@ -90,6 +91,7 @@ public final class PhoneAuthImpl implements PhoneAuth {
       PasswordLockout lockout,
       Tickets tickets,
       Idempotency idempotency,
+      Duration requestIdLifetime,
       ApplicationEventPublisher events,
       Set<String> testNumbers,
       @Nullable String testCode) {
@@ -108,6 +110,7 @@ public final class PhoneAuthImpl implements PhoneAuth {
     this.lockout = lockout;
     this.tickets = tickets;
     this.idempotency = idempotency;
+    this.requestIdLifetime = requestIdLifetime;
     this.events = events;
     this.testNumbers = Set.copyOf(testNumbers);
     this.testCode = testCode;
@@ -499,5 +502,10 @@ public final class PhoneAuthImpl implements PhoneAuth {
   private static OtpRequest otpRequest(
       Flow flow, String numberHash, String key, @Nullable String address) {
     return new OtpRequest(flow.name(), numberHash, key, address);
+  }
+
+  @Override
+  public void purgeRequestIds() {
+    idempotency.purgeBefore(Instant.now().minus(requestIdLifetime));
   }
 }

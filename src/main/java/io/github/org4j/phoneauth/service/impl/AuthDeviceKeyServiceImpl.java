@@ -155,4 +155,9 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
   private static GeneralException invalid() {
     return new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID);
   }
+
+  @Override
+  public void purgeExpiredChallenges() {
+    challenges.deleteExpired();
+  }
 }
