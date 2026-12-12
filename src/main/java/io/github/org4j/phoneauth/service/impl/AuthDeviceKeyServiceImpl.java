@@ -27,9 +27,11 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
+@RequiredArgsConstructor
 @Slf4j
 public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
 
@@ -39,19 +41,6 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
   private final KeyAttestations attestations;
   private final KeyedHash hash;
   private final SecureRandom random = new SecureRandom();
-
-  public AuthDeviceKeyServiceImpl(
-      DeviceKeyRepository keys,
-      DeviceChallengeRepository challenges,
-      SessionSignatureRepository signatures,
-      KeyAttestations attestations,
-      KeyedHash hash) {
-    this.keys = keys;
-    this.challenges = challenges;
-    this.signatures = signatures;
-    this.attestations = attestations;
-    this.hash = hash;
-  }
 
   @Override
   public Challenge createChallenge(String keyThumbprint) {

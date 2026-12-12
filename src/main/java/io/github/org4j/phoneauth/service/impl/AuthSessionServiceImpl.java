@@ -12,9 +12,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@RequiredArgsConstructor
 public final class AuthSessionServiceImpl implements AuthSessionService {
 
   private final SessionRepository sessions;
@@ -22,19 +24,6 @@ public final class AuthSessionServiceImpl implements AuthSessionService {
   private final TransactionTemplate transaction;
   private final ApplicationEventPublisher events;
   private final PhoneAuthMapper mapper;
-
-  public AuthSessionServiceImpl(
-      SessionRepository sessions,
-      AccountRepository accounts,
-      TransactionTemplate transaction,
-      ApplicationEventPublisher events,
-      PhoneAuthMapper mapper) {
-    this.sessions = sessions;
-    this.accounts = accounts;
-    this.transaction = transaction;
-    this.events = events;
-    this.mapper = mapper;
-  }
 
   @Override
   public Optional<SessionDto> findOpen(UUID id) {

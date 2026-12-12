@@ -10,9 +10,11 @@ import io.github.org4j.phoneauth.service.AuthAccountService;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@RequiredArgsConstructor
 public final class AuthAccountServiceImpl implements AuthAccountService {
 
   private final AccountRepository accounts;
@@ -20,19 +22,6 @@ public final class AuthAccountServiceImpl implements AuthAccountService {
   private final TransactionTemplate transaction;
   private final ApplicationEventPublisher events;
   private final PhoneAuthMapper mapper;
-
-  public AuthAccountServiceImpl(
-      AccountRepository accounts,
-      SessionRepository sessions,
-      TransactionTemplate transaction,
-      ApplicationEventPublisher events,
-      PhoneAuthMapper mapper) {
-    this.accounts = accounts;
-    this.sessions = sessions;
-    this.transaction = transaction;
-    this.events = events;
-    this.mapper = mapper;
-  }
 
   @Override
   public Optional<AccountDto> findOpen(UUID accountId) {

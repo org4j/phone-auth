@@ -11,18 +11,15 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 public final class Tickets {
 
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final ValkeyKeys valkey;
   private final KeyedHash hash;
-
-  public Tickets(ValkeyKeys valkey, KeyedHash hash) {
-    this.valkey = valkey;
-    this.hash = hash;
-  }
 
   Ticket issue(Session session) {
     byte[] bytes = new byte[PhoneAuthConstants.TICKET_BYTES];
