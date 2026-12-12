@@ -400,6 +400,17 @@ class PhoneAuthIT {
   }
 
   @Test
+  void theAppRaisesAnAccountsHighestLevelButNeverLowersIt() {
+    signUp();
+    Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
+
+    accounts.raiseLevel(claims.accountId(), 3);
+    accounts.raiseLevel(claims.accountId(), 2);
+
+    assertThat(accounts.findOpen(claims.accountId())).map(AccountDto::highestLevel).contains(3);
+  }
+
+  @Test
   void theAppFindsRaisesAndEndsASession() {
     signUp();
     Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
