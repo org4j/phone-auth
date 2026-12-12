@@ -3,7 +3,7 @@ package io.github.org4j.phoneauth.service.impl;
 import io.github.org4j.phoneauth.event.LevelRaised;
 import io.github.org4j.phoneauth.event.SessionEnded;
 import io.github.org4j.phoneauth.mapper.PhoneAuthMapper;
-import io.github.org4j.phoneauth.model.Session;
+import io.github.org4j.phoneauth.model.SessionDto;
 import io.github.org4j.phoneauth.repository.AccountRepository;
 import io.github.org4j.phoneauth.repository.SessionRepository;
 import io.github.org4j.phoneauth.service.AuthSessionService;
@@ -21,33 +21,34 @@ public final class AuthSessionServiceImpl implements AuthSessionService {
   private final AccountRepository accounts;
   private final TransactionTemplate transaction;
   private final ApplicationEventPublisher events;
+  private final PhoneAuthMapper mapper;
 
   public AuthSessionServiceImpl(
       SessionRepository sessions,
       AccountRepository accounts,
       TransactionTemplate transaction,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      PhoneAuthMapper mapper) {
     this.sessions = sessions;
     this.accounts = accounts;
     this.transaction = transaction;
     this.events = events;
+    this.mapper = mapper;
   }
 
   @Override
-  public Optional<Session> findOpen(UUID id) {
-    return sessions.findOpenById(id).map(PhoneAuthMapper::session);
+  public Optional<SessionDto> findOpen(UUID id) {
+    return sessions.findOpenById(id).map(mapper::toSessionDto);
   }
 
   @Override
-  public Optional<Session> findOpen(UUID accountId, String key) {
-    return sessions
-        .findOpenByAccountIdAndKeyThumbprint(accountId, key)
-        .map(PhoneAuthMapper::session);
+  public Optional<SessionDto> findOpen(UUID accountId, String key) {
+    return sessions.findOpenByAccountIdAndKeyThumbprint(accountId, key).map(mapper::toSessionDto);
   }
 
   @Override
-  public Optional<Session> findOpenByKey(String key) {
-    return sessions.findOpenByKeyThumbprint(key).map(PhoneAuthMapper::session);
+  public Optional<SessionDto> findOpenByKey(String key) {
+    return sessions.findOpenByKeyThumbprint(key).map(mapper::toSessionDto);
   }
 
   @Override
@@ -61,16 +62,16 @@ public final class AuthSessionServiceImpl implements AuthSessionService {
 
   @Override
   public void endAll(UUID accountId) {
-    List<Session> ended =
+    List<SessionDto> ended =
         Objects.requireNonNull(
             transaction.execute(
                 status -> {
-                  List<Session> open =
+                  List<SessionDto> open =
                       sessions.findByAccountIdAndEndedAtIsNull(accountId).stream()
-                          .map(PhoneAuthMapper::session)
+                          .map(mapper::toSessionDto)
                           .toList();
                   sessions.updateEndedAtByIdIn(
-                      open.stream().map(Session::id).toList(), Instant.now());
+                      open.stream().map(SessionDto::id).toList(), Instant.now());
                   return open;
                 }));
     ended.forEach(session -> events.publishEvent(new SessionEnded(accountId, session.phoneId())));

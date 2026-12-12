@@ -10,6 +10,7 @@ import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
 import io.github.org4j.phoneauth.crypto.KeyedHash;
 import io.github.org4j.phoneauth.job.DeviceChallengePurgeJob;
 import io.github.org4j.phoneauth.job.RequestIdPurgeJob;
+import io.github.org4j.phoneauth.mapper.PhoneAuthMapper;
 import io.github.org4j.phoneauth.property.PhoneAuthProperties;
 import io.github.org4j.phoneauth.repository.AccountRepository;
 import io.github.org4j.phoneauth.repository.ConsentRepository;
@@ -80,7 +81,8 @@ public class PhoneAuthAutoConfiguration {
         accounts(properties, beans),
         sessions(properties, beans),
         transaction(properties, beans),
-        events);
+        events,
+        new PhoneAuthMapper());
   }
 
   @Bean
@@ -91,13 +93,15 @@ public class PhoneAuthAutoConfiguration {
         sessions(properties, beans),
         accounts(properties, beans),
         transaction(properties, beans),
-        events);
+        events,
+        new PhoneAuthMapper());
   }
 
   @Bean
   @ConditionalOnMissingBean
   AuthPhoneService authPhoneService(PhoneAuthProperties properties, BeanFactory beans) {
-    return new AuthPhoneServiceImpl(repository(PhoneRepository.class, properties, beans));
+    return new AuthPhoneServiceImpl(
+        repository(PhoneRepository.class, properties, beans), new PhoneAuthMapper());
   }
 
   @Bean

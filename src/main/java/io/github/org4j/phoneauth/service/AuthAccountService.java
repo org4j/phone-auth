@@ -1,13 +1,13 @@
 package io.github.org4j.phoneauth.service;
 
 import io.github.org4j.phoneauth.enums.Closure;
-import io.github.org4j.phoneauth.model.Account;
+import io.github.org4j.phoneauth.model.AccountDto;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface AuthAccountService {
 
-  Optional<Account> findOpen(UUID accountId);
+  Optional<AccountDto> findOpen(UUID accountId);
 
   boolean close(UUID accountId, Closure closure);
 }

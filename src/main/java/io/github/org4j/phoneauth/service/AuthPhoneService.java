@@ -1,10 +1,10 @@
 package io.github.org4j.phoneauth.service;
 
-import io.github.org4j.phoneauth.model.Phone;
+import io.github.org4j.phoneauth.model.PhoneDto;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface AuthPhoneService {
 
-  Optional<Phone> find(UUID accountId, UUID phoneId);
+  Optional<PhoneDto> find(UUID accountId, UUID phoneId);
 }

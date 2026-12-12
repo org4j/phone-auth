@@ -8,8 +8,8 @@ import io.github.org4j.phoneauth.crypto.KeyedHash;
 import io.github.org4j.phoneauth.entity.DeviceChallenge;
 import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.model.Challenge;
-import io.github.org4j.phoneauth.model.DeviceKey;
-import io.github.org4j.phoneauth.model.Session;
+import io.github.org4j.phoneauth.model.DeviceKeyDto;
+import io.github.org4j.phoneauth.model.SessionDto;
 import io.github.org4j.phoneauth.repository.DeviceChallengeRepository;
 import io.github.org4j.phoneauth.repository.DeviceKeyRepository;
 import io.github.org4j.phoneauth.repository.SessionSignatureRepository;
@@ -64,7 +64,7 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
   }
 
   @Override
-  public void register(UUID phoneId, String keyThumbprint, @Nullable DeviceKey deviceKey) {
+  public void register(UUID phoneId, String keyThumbprint, @Nullable DeviceKeyDto deviceKey) {
     Optional<String> registered = keys.findPublicKeyByPhoneId(phoneId);
     if (deviceKey == null) {
       if (registered.isEmpty()) {
@@ -96,7 +96,7 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
   }
 
   @Override
-  public void sign(Session session, String keyThumbprint, String challenge, String signature) {
+  public void sign(SessionDto session, String keyThumbprint, String challenge, String signature) {
     if (challenges.deleteUnexpiredByChallengeHashAndKeyThumbprint(
             hash.of(challenge), keyThumbprint, Instant.now())
         == 0) {
