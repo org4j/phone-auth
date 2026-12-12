@@ -18,4 +18,6 @@ public interface AuthDeviceKeyService {
   void sign(Session session, String keyThumbprint, String challenge, String signature);
 
   Optional<Instant> findSignedAt(UUID sessionId);
+
+  void purgeExpiredChallenges();
 }

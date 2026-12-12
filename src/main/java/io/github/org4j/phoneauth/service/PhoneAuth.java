@@ -48,4 +48,6 @@ public interface PhoneAuth {
   Claims takeTicket(String ticket, String key);
 
   Claims checkRefresh(UUID accountId, UUID sessionId, String key);
+
+  void purgeRequestIds();
 }

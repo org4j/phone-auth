@@ -8,6 +8,8 @@ import io.github.org4j.otp.OtpProperties;
 import io.github.org4j.otp.OtpService;
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
 import io.github.org4j.phoneauth.crypto.KeyedHash;
+import io.github.org4j.phoneauth.job.DeviceChallengePurgeJob;
+import io.github.org4j.phoneauth.job.RequestIdPurgeJob;
 import io.github.org4j.phoneauth.property.PhoneAuthProperties;
 import io.github.org4j.phoneauth.repository.AccountRepository;
 import io.github.org4j.phoneauth.repository.ConsentRepository;
@@ -29,11 +31,9 @@ import io.github.org4j.phoneauth.service.impl.AuthConsentServiceImpl;
 import io.github.org4j.phoneauth.service.impl.AuthDeviceKeyServiceImpl;
 import io.github.org4j.phoneauth.service.impl.AuthPhoneServiceImpl;
 import io.github.org4j.phoneauth.service.impl.AuthSessionServiceImpl;
-import io.github.org4j.phoneauth.service.impl.DeviceChallengePurge;
 import io.github.org4j.phoneauth.service.impl.PasswordLockout;
 import io.github.org4j.phoneauth.service.impl.Passwords;
 import io.github.org4j.phoneauth.service.impl.PhoneAuthImpl;
-import io.github.org4j.phoneauth.service.impl.RequestIdPurge;
 import io.github.org4j.phoneauth.service.impl.Tickets;
 import io.github.org4j.valkey.ValkeyKeys;
 import java.time.Clock;
@@ -64,9 +64,8 @@ public class PhoneAuthAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  RequestIdPurge phoneAuthRequestIdPurge(
-      PhoneAuthProperties properties, BeanFactory beans, ObjectProvider<JsonMapper> json) {
-    return new RequestIdPurge(idempotency(properties, beans, json), properties.requestIdLifetime());
+  RequestIdPurgeJob phoneAuthRequestIdPurgeJob(PhoneAuth phoneAuth) {
+    return new RequestIdPurgeJob(phoneAuth);
   }
 
   @Bean
@@ -119,9 +118,8 @@ public class PhoneAuthAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  DeviceChallengePurge phoneAuthDeviceChallengePurge(
-      PhoneAuthProperties properties, BeanFactory beans) {
-    return new DeviceChallengePurge(challenges(properties, beans));
+  DeviceChallengePurgeJob phoneAuthDeviceChallengePurgeJob(AuthDeviceKeyService deviceKeys) {
+    return new DeviceChallengePurgeJob(deviceKeys);
   }
 
   @Bean
@@ -154,6 +152,7 @@ public class PhoneAuthAutoConfiguration {
         new PasswordLockout(valkey, properties.passwords()),
         new Tickets(valkey, hash),
         idempotency(properties, beans, json),
+        properties.requestIdLifetime(),
         events,
         properties.testNumbers(),
         properties.testCode());
