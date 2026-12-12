@@ -72,3 +72,40 @@ databaseChangeLog:
         - sql:
             comment: One open session per phone, of any account
             sql: create unique index uq_session_open_key on ${phone-auth.schema}.session (key_thumbprint) where ended_at is null
+  - changeSet:
+      id: phone-auth-002-device-keys
+      author: phone-auth
+      # customer created these tables itself before they moved here.
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists: { schemaName: "${phone-auth.schema}", tableName: device_key }
+      changes:
+        - createTable:
+            schemaName: ${phone-auth.schema}
+            tableName: device_key
+            remarks: A phone's hardware key, registered once with its attestation
+            columns:
+              - column:
+                  name: phone_id
+                  type: uuid
+                  constraints: { primaryKey: true, foreignKeyName: fk_device_key_phone, referencedTableSchemaName: "${phone-auth.schema}", referencedTableName: phone, referencedColumnNames: id }
+              - column: { name: public_key, type: varchar(8192), constraints: { nullable: false }, remarks: "SubjectPublicKeyInfo, base64" }
+              - column: { name: attestation, type: text, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, constraints: { nullable: false } }
+        - createTable:
+            schemaName: ${phone-auth.schema}
+            tableName: device_challenge
+            columns:
+              - column: { name: challenge_hash, type: varchar(64), constraints: { primaryKey: true } }
+              - column: { name: key_thumbprint, type: varchar(64), constraints: { nullable: false }, remarks: The DPoP key it was issued to }
+              - column: { name: expires_at, type: timestamptz, constraints: { nullable: false } }
+        - createTable:
+            schemaName: ${phone-auth.schema}
+            tableName: session_signature
+            columns:
+              - column:
+                  name: session_id
+                  type: uuid
+                  constraints: { primaryKey: true, foreignKeyName: fk_session_signature_session, referencedTableSchemaName: "${phone-auth.schema}", referencedTableName: session, referencedColumnNames: id }
+              - column: { name: signed_at, type: timestamptz, constraints: { nullable: false } }

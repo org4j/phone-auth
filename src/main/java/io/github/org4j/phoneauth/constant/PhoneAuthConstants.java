@@ -33,6 +33,14 @@ public final class PhoneAuthConstants {
   public static final String CHANGE_PASSWORD = "changePassword";
   public static final String DELETE_ACCOUNT = "deleteAccount";
   public static final String PURGE_EVERY = "PT1H";
+  public static final String CHALLENGE_PURGE_EVERY = "PT10M";
+
+  public static final String DEVICE_KEY_ALGORITHM = "EC";
+  public static final int DEVICE_KEY_CURVE_BITS = 256;
+  public static final String DEVICE_SIGNATURE_ALGORITHM = "SHA256withECDSA";
+  public static final String KEY_BINDING_DIGEST = "SHA-256";
+  public static final int CHALLENGE_BYTES = 32;
+  public static final Duration CHALLENGE_LIFETIME = Duration.ofSeconds(60);
   public static final String TEST_CHANNEL = "test";
   public static final String TEST_CODE_MISSING = "Test numbers need a test code";
 
@@ -69,6 +77,24 @@ public final class PhoneAuthConstants {
   public static final String PHONE_INSERT =
       "INSERT INTO %1$s.phone (id, account_id, key_thumbprint, device_id, created_at)"
           + " VALUES (:id, :account, :key, :device, :now)";
+  public static final String DEVICE_KEY_FIND =
+      "SELECT public_key FROM %1$s.device_key WHERE phone_id = :phone";
+  public static final String DEVICE_KEY_INSERT =
+      "INSERT INTO %1$s.device_key (phone_id, public_key, attestation, created_at)"
+          + " VALUES (:phone, :key, :attestation, :now) ON CONFLICT (phone_id) DO NOTHING";
+  public static final String CHALLENGE_INSERT =
+      "INSERT INTO %1$s.device_challenge (challenge_hash, key_thumbprint, expires_at)"
+          + " VALUES (:hash, :key, :expires)";
+  public static final String CHALLENGE_SPEND =
+      "DELETE FROM %1$s.device_challenge"
+          + " WHERE challenge_hash = :hash AND key_thumbprint = :key AND expires_at > :now";
+  public static final String CHALLENGE_PURGE =
+      "DELETE FROM %1$s.device_challenge WHERE expires_at <= :now";
+  public static final String SIGNATURE_UPSERT =
+      "INSERT INTO %1$s.session_signature (session_id, signed_at) VALUES (:session, :now)"
+          + " ON CONFLICT (session_id) DO UPDATE SET signed_at = EXCLUDED.signed_at";
+  public static final String SIGNATURE_FIND =
+      "SELECT signed_at FROM %1$s.session_signature WHERE session_id = :session";
   public static final String CONSENT_INSERT =
       "INSERT INTO %1$s.consent"
           + " (id, account_id, kind, text_version, device_id, network_address, created_at)"
