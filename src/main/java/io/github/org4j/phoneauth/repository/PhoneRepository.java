@@ -1,53 +1,20 @@
 package io.github.org4j.phoneauth.repository;
 
-import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
-import io.github.org4j.phoneauth.model.Phone;
-import java.sql.Timestamp;
-import java.time.Instant;
+import io.github.org4j.phoneauth.entity.Phone;
 import java.util.Optional;
 import java.util.UUID;
-import javax.sql.DataSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
-public final class PhoneRepository {
+public interface PhoneRepository extends Repository<Phone, UUID> {
 
-  private final String schema;
-  private final JdbcClient jdbc;
+  @Query(
+      "select p.id from Phone p where p.accountId = :accountId and p.keyThumbprint = :keyThumbprint")
+  Optional<UUID> findIdByAccountIdAndKeyThumbprint(
+      @Param("accountId") UUID accountId, @Param("keyThumbprint") String keyThumbprint);
 
-  public PhoneRepository(String schema, DataSource dataSource) {
-    this.schema = schema;
-    this.jdbc = JdbcClient.create(dataSource);
-  }
+  Optional<Phone> findByIdAndAccountId(UUID id, UUID accountId);
 
-  public Optional<UUID> findIdByAccountIdAndKeyThumbprint(UUID accountId, String key) {
-    return jdbc.sql(sql(PhoneAuthConstants.PHONE_FIND))
-        .param("account", accountId)
-        .param("key", key)
-        .query(UUID.class)
-        .optional();
-  }
-
-  public Optional<Phone> findByIdAndAccountId(UUID id, UUID accountId) {
-    return jdbc.sql(sql(PhoneAuthConstants.PHONE_BY_ID))
-        .param("id", id)
-        .param("account", accountId)
-        .query(Phone.class)
-        .optional();
-  }
-
-  public UUID insert(UUID accountId, String key, String deviceId) {
-    UUID id = UUID.randomUUID();
-    jdbc.sql(sql(PhoneAuthConstants.PHONE_INSERT))
-        .param("id", id)
-        .param("account", accountId)
-        .param("key", key)
-        .param("device", deviceId)
-        .param("now", Timestamp.from(Instant.now()))
-        .update();
-    return id;
-  }
-
-  private String sql(String template) {
-    return template.formatted(schema);
-  }
+  Phone saveAndFlush(Phone phone);
 }

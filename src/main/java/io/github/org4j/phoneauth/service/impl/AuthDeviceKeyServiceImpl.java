@@ -5,10 +5,11 @@ import io.github.org4j.attestation.service.KeyAttestations;
 import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
 import io.github.org4j.phoneauth.crypto.KeyedHash;
+import io.github.org4j.phoneauth.entity.DeviceChallenge;
 import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.model.Challenge;
-import io.github.org4j.phoneauth.model.DeviceKey;
-import io.github.org4j.phoneauth.model.Session;
+import io.github.org4j.phoneauth.model.DeviceKeyDto;
+import io.github.org4j.phoneauth.model.SessionDto;
 import io.github.org4j.phoneauth.repository.DeviceChallengeRepository;
 import io.github.org4j.phoneauth.repository.DeviceKeyRepository;
 import io.github.org4j.phoneauth.repository.SessionSignatureRepository;
@@ -26,9 +27,11 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
+@RequiredArgsConstructor
 @Slf4j
 public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
 
@@ -39,31 +42,18 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
   private final KeyedHash hash;
   private final SecureRandom random = new SecureRandom();
 
-  public AuthDeviceKeyServiceImpl(
-      DeviceKeyRepository keys,
-      DeviceChallengeRepository challenges,
-      SessionSignatureRepository signatures,
-      KeyAttestations attestations,
-      KeyedHash hash) {
-    this.keys = keys;
-    this.challenges = challenges;
-    this.signatures = signatures;
-    this.attestations = attestations;
-    this.hash = hash;
-  }
-
   @Override
   public Challenge createChallenge(String keyThumbprint) {
     byte[] bytes = new byte[PhoneAuthConstants.CHALLENGE_BYTES];
     random.nextBytes(bytes);
     String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     Instant expiresAt = Instant.now().plus(PhoneAuthConstants.CHALLENGE_LIFETIME);
-    challenges.insert(hash.of(challenge), keyThumbprint, expiresAt);
+    challenges.saveAndFlush(new DeviceChallenge(hash.of(challenge), keyThumbprint, expiresAt));
     return new Challenge(challenge, expiresAt);
   }
 
   @Override
-  public void register(UUID phoneId, String keyThumbprint, @Nullable DeviceKey deviceKey) {
+  public void register(UUID phoneId, String keyThumbprint, @Nullable DeviceKeyDto deviceKey) {
     Optional<String> registered = keys.findPublicKeyByPhoneId(phoneId);
     if (deviceKey == null) {
       if (registered.isEmpty()) {
@@ -88,15 +78,16 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
                 });
     attestation.verify(publicKey, deviceKey.attestation(), bound(keyThumbprint, publicKey));
     // A concurrent registration won: only the same key is accepted.
-    if (keys.insert(phoneId, deviceKey.publicKey(), deviceKey.attestation()) == 0
+    if (keys.insert(phoneId, deviceKey.publicKey(), deviceKey.attestation(), Instant.now()) == 0
         && !keys.findPublicKeyByPhoneId(phoneId).orElseThrow().equals(deviceKey.publicKey())) {
       throw invalid();
     }
   }
 
   @Override
-  public void sign(Session session, String keyThumbprint, String challenge, String signature) {
-    if (challenges.deleteUnexpiredByChallengeHashAndKeyThumbprint(hash.of(challenge), keyThumbprint)
+  public void sign(SessionDto session, String keyThumbprint, String challenge, String signature) {
+    if (challenges.deleteUnexpiredByChallengeHashAndKeyThumbprint(
+            hash.of(challenge), keyThumbprint, Instant.now())
         == 0) {
       throw invalid();
     }
@@ -106,7 +97,7 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
     if (!verified(publicKey(registered), challenge, signature)) {
       throw invalid();
     }
-    signatures.upsert(session.id());
+    signatures.upsert(session.id(), Instant.now());
   }
 
   @Override
@@ -158,6 +149,6 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
 
   @Override
   public void purgeExpiredChallenges() {
-    challenges.deleteExpired();
+    challenges.deleteExpired(Instant.now());
   }
 }

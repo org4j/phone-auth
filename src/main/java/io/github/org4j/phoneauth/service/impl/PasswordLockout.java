@@ -6,16 +6,13 @@ import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.property.PhoneAuthProperties;
 import io.github.org4j.valkey.ValkeyKeys;
 import java.time.Duration;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 public final class PasswordLockout {
 
   private final ValkeyKeys valkey;
   private final PhoneAuthProperties.Passwords properties;
-
-  public PasswordLockout(ValkeyKeys valkey, PhoneAuthProperties.Passwords properties) {
-    this.valkey = valkey;
-    this.properties = properties;
-  }
 
   void refuseWhileLocked(String phoneNumberHash) {
     valkey

@@ -1,37 +1,32 @@
 package io.github.org4j.phoneauth.repository;
 
-import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
-import java.sql.Timestamp;
+import io.github.org4j.phoneauth.entity.DeviceKey;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import javax.sql.DataSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class DeviceKeyRepository {
+public interface DeviceKeyRepository extends Repository<DeviceKey, UUID> {
 
-  private final String schema;
-  private final JdbcClient jdbc;
-
-  public DeviceKeyRepository(String schema, DataSource dataSource) {
-    this.schema = schema;
-    this.jdbc = JdbcClient.create(dataSource);
-  }
-
-  public Optional<String> findPublicKeyByPhoneId(UUID phoneId) {
-    return jdbc.sql(PhoneAuthConstants.DEVICE_KEY_FIND.formatted(schema))
-        .param("phone", phoneId)
-        .query(String.class)
-        .optional();
-  }
+  @Query("select k.publicKey from DeviceKey k where k.phoneId = :phoneId")
+  Optional<String> findPublicKeyByPhoneId(@Param("phoneId") UUID phoneId);
 
   // 0 when the phone already has a key.
-  public int insert(UUID phoneId, String publicKey, String attestation) {
-    return jdbc.sql(PhoneAuthConstants.DEVICE_KEY_INSERT.formatted(schema))
-        .param("phone", phoneId)
-        .param("key", publicKey)
-        .param("attestation", attestation)
-        .param("now", Timestamp.from(Instant.now()))
-        .update();
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      nativeQuery = true,
+      value =
+          "INSERT INTO {h-schema}device_key (phone_id, public_key, attestation, created_at)"
+              + " VALUES (:phoneId, :publicKey, :attestation, :now)"
+              + " ON CONFLICT (phone_id) DO NOTHING")
+  int insert(
+      @Param("phoneId") UUID phoneId,
+      @Param("publicKey") String publicKey,
+      @Param("attestation") String attestation,
+      @Param("now") Instant now);
 }

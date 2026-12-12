@@ -2,4 +2,4 @@ package io.github.org4j.phoneauth.model;
 
 import io.github.org4j.attestation.enums.Platform;
 
-public record DeviceKey(Platform platform, String publicKey, String attestation) {}
+public record DeviceKeyDto(Platform platform, String publicKey, String attestation) {}

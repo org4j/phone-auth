@@ -1,35 +1,26 @@
 package io.github.org4j.phoneauth.repository;
 
-import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
-import java.sql.Timestamp;
+import io.github.org4j.phoneauth.entity.SessionSignature;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import javax.sql.DataSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class SessionSignatureRepository {
+public interface SessionSignatureRepository extends Repository<SessionSignature, UUID> {
 
-  private final String schema;
-  private final JdbcClient jdbc;
+  @Query("select s.signedAt from SessionSignature s where s.sessionId = :sessionId")
+  Optional<Instant> findSignedAtBySessionId(@Param("sessionId") UUID sessionId);
 
-  public SessionSignatureRepository(String schema, DataSource dataSource) {
-    this.schema = schema;
-    this.jdbc = JdbcClient.create(dataSource);
-  }
-
-  public void upsert(UUID sessionId) {
-    jdbc.sql(PhoneAuthConstants.SIGNATURE_UPSERT.formatted(schema))
-        .param("session", sessionId)
-        .param("now", Timestamp.from(Instant.now()))
-        .update();
-  }
-
-  public Optional<Instant> findSignedAtBySessionId(UUID sessionId) {
-    return jdbc.sql(PhoneAuthConstants.SIGNATURE_FIND.formatted(schema))
-        .param("session", sessionId)
-        .query(Timestamp.class)
-        .optional()
-        .map(Timestamp::toInstant);
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      nativeQuery = true,
+      value =
+          "INSERT INTO {h-schema}session_signature (session_id, signed_at) VALUES (:sessionId, :now)"
+              + " ON CONFLICT (session_id) DO UPDATE SET signed_at = EXCLUDED.signed_at")
+  void upsert(@Param("sessionId") UUID sessionId, @Param("now") Instant now);
 }

@@ -19,7 +19,7 @@ import io.github.org4j.phoneauth.event.SessionEnded;
 import io.github.org4j.phoneauth.event.SignInLocked;
 import io.github.org4j.phoneauth.event.SignedIn;
 import io.github.org4j.phoneauth.event.SignedOut;
-import io.github.org4j.phoneauth.model.Account;
+import io.github.org4j.phoneauth.model.AccountDto;
 import io.github.org4j.phoneauth.model.Claims;
 import io.github.org4j.phoneauth.model.Code;
 import io.github.org4j.phoneauth.model.CodeCheck;
@@ -27,10 +27,10 @@ import io.github.org4j.phoneauth.model.CodeRequest;
 import io.github.org4j.phoneauth.model.Deletion;
 import io.github.org4j.phoneauth.model.Device;
 import io.github.org4j.phoneauth.model.PasswordChange;
-import io.github.org4j.phoneauth.model.Phone;
+import io.github.org4j.phoneauth.model.PhoneDto;
 import io.github.org4j.phoneauth.model.Proof;
 import io.github.org4j.phoneauth.model.Recovery;
-import io.github.org4j.phoneauth.model.Session;
+import io.github.org4j.phoneauth.model.SessionDto;
 import io.github.org4j.phoneauth.model.SignIn;
 import io.github.org4j.phoneauth.model.SignUp;
 import io.github.org4j.phoneauth.model.Ticket;
@@ -389,7 +389,7 @@ class PhoneAuthIT {
     Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
 
     assertThat(accounts.findOpen(claims.accountId()))
-        .contains(new Account(claims.accountId(), Locale.of("uz"), 1));
+        .contains(new AccountDto(claims.accountId(), Locale.of("uz"), 1));
     assertThat(accounts.close(claims.accountId(), Closure.NUMBER_REISSUED)).isTrue();
     assertThat(accounts.close(claims.accountId(), Closure.NUMBER_REISSUED)).isFalse();
 
@@ -404,13 +404,13 @@ class PhoneAuthIT {
     signUp();
     Claims claims = auth.takeTicket(signIn("basic", key).value(), key);
 
-    Session session = sessions.findOpenByKey(key).orElseThrow();
+    SessionDto session = sessions.findOpenByKey(key).orElseThrow();
     assertThat(sessions.findOpen(claims.accountId(), key)).contains(session);
     assertThat(phones.find(claims.accountId(), session.phoneId()))
-        .contains(new Phone(session.phoneId(), claims.accountId(), key, "device"));
+        .contains(new PhoneDto(session.phoneId(), claims.accountId(), key, "device"));
     assertThat(sessions.raiseLevel(session.id(), 3)).isTrue();
     assertThat(sessions.raiseLevel(session.id(), 3)).isFalse();
-    assertThat(accounts.findOpen(claims.accountId())).map(Account::highestLevel).contains(3);
+    assertThat(accounts.findOpen(claims.accountId())).map(AccountDto::highestLevel).contains(3);
     assertThat(sessions.end(claims.accountId(), session.phoneId())).isTrue();
     assertThat(sessions.end(claims.accountId(), session.phoneId())).isFalse();
 

@@ -11,7 +11,7 @@ dependencies {
     api libs.attestation
     implementation libs.valkey
     implementation libs.idempotency
-    implementation libs.spring.jdbc
+    implementation libs.starter.data.jpa
     implementation libs.jackson3.databind
 
     implementation libs.spring.security.crypto

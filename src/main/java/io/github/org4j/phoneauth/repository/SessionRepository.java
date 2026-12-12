@@ -1,120 +1,102 @@
 package io.github.org4j.phoneauth.repository;
 
-import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
-import java.sql.Timestamp;
+import io.github.org4j.phoneauth.entity.Session;
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import javax.sql.DataSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
-public final class SessionRepository {
+public interface SessionRepository extends Repository<Session, UUID> {
 
-  public record Row(UUID id, UUID accountId, UUID phoneId, String key, int level) {}
+  @Query(
+      "select s from Session s join Account a on a.id = s.accountId"
+          + " where s.id = :id and s.endedAt is null and a.closedAt is null")
+  Optional<Session> findOpenById(@Param("id") UUID id);
 
-  private final String schema;
-  private final JdbcClient jdbc;
+  @Query(
+      "select s from Session s join Account a on a.id = s.accountId"
+          + " where s.accountId = :accountId and s.keyThumbprint = :keyThumbprint"
+          + " and s.endedAt is null and a.closedAt is null")
+  Optional<Session> findOpenByAccountIdAndKeyThumbprint(
+      @Param("accountId") UUID accountId, @Param("keyThumbprint") String keyThumbprint);
 
-  public SessionRepository(String schema, DataSource dataSource) {
-    this.schema = schema;
-    this.jdbc = JdbcClient.create(dataSource);
-  }
+  @Query(
+      "select s from Session s join Account a on a.id = s.accountId"
+          + " where s.keyThumbprint = :keyThumbprint and s.endedAt is null and a.closedAt is null")
+  Optional<Session> findOpenByKeyThumbprint(@Param("keyThumbprint") String keyThumbprint);
 
-  public Optional<Row> findOpenById(UUID id) {
-    return jdbc.sql(sql(PhoneAuthConstants.SESSION_OPEN_BY_ID))
-        .param("id", id)
-        .query(Row.class)
-        .optional();
-  }
+  // Locked, so the sessions found are the ones ended.
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  List<Session> findByAccountIdAndEndedAtIsNull(UUID accountId);
 
-  public Optional<Row> findOpenByAccountIdAndKeyThumbprint(UUID accountId, String key) {
-    return jdbc.sql(sql(PhoneAuthConstants.SESSION_OPEN_ON_KEY))
-        .param("account", accountId)
-        .param("key", key)
-        .query(Row.class)
-        .optional();
-  }
+  @Query("select s.accountId from Session s where s.id = :id")
+  Optional<UUID> findAccountIdById(@Param("id") UUID id);
 
-  public Optional<Row> findOpenByKeyThumbprint(String key) {
-    return jdbc.sql(sql(PhoneAuthConstants.SESSION_OPEN_BY_KEY))
-        .param("key", key)
-        .query(Row.class)
-        .optional();
-  }
+  Session saveAndFlush(Session session);
 
-  public void insert(Row session) {
-    jdbc.sql(sql(PhoneAuthConstants.SESSION_INSERT))
-        .param("id", session.id())
-        .param("account", session.accountId())
-        .param("phone", session.phoneId())
-        .param("key", session.key())
-        .param("level", session.level())
-        .param("now", now())
-        .update();
-  }
-
-  // Raises only, and only an open session; the session's account when it rose.
-  public Optional<UUID> updateLevelById(UUID id, int level) {
-    return jdbc.sql(sql(PhoneAuthConstants.SESSION_RAISE))
-        .param("id", id)
-        .param("level", level)
-        .query(UUID.class)
-        .optional();
-  }
+  // Raises only, and only an open session.
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      "update Session s set s.level = :level"
+          + " where s.id = :id and s.endedAt is null and s.level < :level")
+  int updateLevelById(@Param("id") UUID id, @Param("level") int level);
 
   // Of any account: a phone has one open session.
-  public void updateEndedAtByKeyThumbprint(String key) {
-    jdbc.sql(sql(PhoneAuthConstants.SESSION_END_ON_PHONE))
-        .param("key", key)
-        .param("now", now())
-        .update();
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      "update Session s set s.endedAt = :now"
+          + " where s.keyThumbprint = :keyThumbprint and s.endedAt is null")
+  void updateEndedAtByKeyThumbprint(
+      @Param("keyThumbprint") String keyThumbprint, @Param("now") Instant now);
 
-  public void updateEndedAtByAccountIdAndKeyThumbprint(UUID accountId, String key) {
-    jdbc.sql(sql(PhoneAuthConstants.SESSION_END))
-        .param("account", accountId)
-        .param("key", key)
-        .param("now", now())
-        .update();
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      "update Session s set s.endedAt = :now where s.accountId = :accountId"
+          + " and s.keyThumbprint = :keyThumbprint and s.endedAt is null")
+  void updateEndedAtByAccountIdAndKeyThumbprint(
+      @Param("accountId") UUID accountId,
+      @Param("keyThumbprint") String keyThumbprint,
+      @Param("now") Instant now);
 
-  public void updateEndedAtByAccountIdExceptKeyThumbprint(UUID accountId, String key) {
-    jdbc.sql(sql(PhoneAuthConstants.SESSION_END_OTHERS))
-        .param("account", accountId)
-        .param("key", key)
-        .param("now", now())
-        .update();
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      "update Session s set s.endedAt = :now where s.accountId = :accountId"
+          + " and s.keyThumbprint <> :keyThumbprint and s.endedAt is null")
+  void updateEndedAtByAccountIdExceptKeyThumbprint(
+      @Param("accountId") UUID accountId,
+      @Param("keyThumbprint") String keyThumbprint,
+      @Param("now") Instant now);
 
-  public boolean updateEndedAtByAccountIdAndPhoneId(UUID accountId, UUID phoneId) {
-    return jdbc.sql(sql(PhoneAuthConstants.SESSION_END_BY_PHONE_ID))
-            .param("account", accountId)
-            .param("phone", phoneId)
-            .param("now", now())
-            .update()
-        > 0;
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      "update Session s set s.endedAt = :now"
+          + " where s.accountId = :accountId and s.phoneId = :phoneId and s.endedAt is null")
+  int updateEndedAtByAccountIdAndPhoneId(
+      @Param("accountId") UUID accountId,
+      @Param("phoneId") UUID phoneId,
+      @Param("now") Instant now);
 
-  /** The phones whose sessions it ended. */
-  public List<UUID> updateEndedAtByAccountId(UUID accountId) {
-    return jdbc
-        .sql(sql(PhoneAuthConstants.SESSION_END_ALL + " RETURNING phone_id"))
-        .param("account", accountId)
-        .param("now", now())
-        .query(UUID.class)
-        .list()
-        .stream()
-        .map(Objects::requireNonNull)
-        .toList();
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query(
+      "update Session s set s.endedAt = :now where s.accountId = :accountId and s.endedAt is null")
+  void updateEndedAtByAccountId(@Param("accountId") UUID accountId, @Param("now") Instant now);
 
-  private String sql(String template) {
-    return template.formatted(schema);
-  }
-
-  private static Timestamp now() {
-    return Timestamp.from(Instant.now());
-  }
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Transactional
+  @Query("update Session s set s.endedAt = :now where s.id in :ids and s.endedAt is null")
+  void updateEndedAtByIdIn(@Param("ids") Collection<UUID> ids, @Param("now") Instant now);
 }
