@@ -1,5 +1,7 @@
 package io.github.org4j.phoneauth.config;
 
+import io.github.org4j.attestation.config.AttestationAutoConfiguration;
+import io.github.org4j.attestation.service.KeyAttestations;
 import io.github.org4j.idempotency.Idempotency;
 import io.github.org4j.otp.OtpAutoConfiguration;
 import io.github.org4j.otp.OtpProperties;
@@ -9,19 +11,25 @@ import io.github.org4j.phoneauth.crypto.KeyedHash;
 import io.github.org4j.phoneauth.property.PhoneAuthProperties;
 import io.github.org4j.phoneauth.repository.AccountRepository;
 import io.github.org4j.phoneauth.repository.ConsentRepository;
+import io.github.org4j.phoneauth.repository.DeviceChallengeRepository;
+import io.github.org4j.phoneauth.repository.DeviceKeyRepository;
 import io.github.org4j.phoneauth.repository.PhoneRepository;
 import io.github.org4j.phoneauth.repository.SessionRepository;
+import io.github.org4j.phoneauth.repository.SessionSignatureRepository;
 import io.github.org4j.phoneauth.service.Assurance;
 import io.github.org4j.phoneauth.service.AuthAccountService;
 import io.github.org4j.phoneauth.service.AuthConsentService;
+import io.github.org4j.phoneauth.service.AuthDeviceKeyService;
 import io.github.org4j.phoneauth.service.AuthPhoneService;
 import io.github.org4j.phoneauth.service.AuthSessionService;
 import io.github.org4j.phoneauth.service.CodeChannel;
 import io.github.org4j.phoneauth.service.PhoneAuth;
 import io.github.org4j.phoneauth.service.impl.AuthAccountServiceImpl;
 import io.github.org4j.phoneauth.service.impl.AuthConsentServiceImpl;
+import io.github.org4j.phoneauth.service.impl.AuthDeviceKeyServiceImpl;
 import io.github.org4j.phoneauth.service.impl.AuthPhoneServiceImpl;
 import io.github.org4j.phoneauth.service.impl.AuthSessionServiceImpl;
+import io.github.org4j.phoneauth.service.impl.DeviceChallengePurge;
 import io.github.org4j.phoneauth.service.impl.PasswordLockout;
 import io.github.org4j.phoneauth.service.impl.Passwords;
 import io.github.org4j.phoneauth.service.impl.PhoneAuthImpl;
@@ -43,7 +51,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
-@AutoConfiguration(after = OtpAutoConfiguration.class)
+@AutoConfiguration(after = {OtpAutoConfiguration.class, AttestationAutoConfiguration.class})
 @ConditionalOnProperty(prefix = PhoneAuthConstants.PROPERTIES_PREFIX, name = "schema")
 @EnableConfigurationProperties(PhoneAuthProperties.class)
 public class PhoneAuthAutoConfiguration {
@@ -99,6 +107,25 @@ public class PhoneAuthAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
+  AuthDeviceKeyService authDeviceKeyService(
+      PhoneAuthProperties properties, BeanFactory beans, KeyAttestations attestations) {
+    return new AuthDeviceKeyServiceImpl(
+        new DeviceKeyRepository(properties.schema(), dataSource(properties, beans)),
+        challenges(properties, beans),
+        new SessionSignatureRepository(properties.schema(), dataSource(properties, beans)),
+        attestations,
+        new KeyedHash(properties.hashSecret()));
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  DeviceChallengePurge phoneAuthDeviceChallengePurge(
+      PhoneAuthProperties properties, BeanFactory beans) {
+    return new DeviceChallengePurge(challenges(properties, beans));
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
   PhoneAuth phoneAuth(
       PhoneAuthProperties properties,
       BeanFactory beans,
@@ -143,6 +170,11 @@ public class PhoneAuthAutoConfiguration {
         properties.requestIdLifetime(),
         null,
         Clock.systemUTC());
+  }
+
+  private static DeviceChallengeRepository challenges(
+      PhoneAuthProperties properties, BeanFactory beans) {
+    return new DeviceChallengeRepository(properties.schema(), dataSource(properties, beans));
   }
 
   private static AccountRepository accounts(PhoneAuthProperties properties, BeanFactory beans) {

@@ -8,6 +8,7 @@ dependencies {
     runtimeOnly libs.config
     api libs.error
     api libs.otp
+    api libs.attestation
     implementation libs.valkey
     implementation libs.idempotency
     implementation libs.spring.jdbc
