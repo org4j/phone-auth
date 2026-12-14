@@ -46,4 +46,9 @@ public final class AuthAccountServiceImpl implements AuthAccountService {
     }
     return closed;
   }
+
+  @Override
+  public void raiseLevel(UUID accountId, int level) {
+    accounts.updateHighestLevelById(accountId, level);
+  }
 }

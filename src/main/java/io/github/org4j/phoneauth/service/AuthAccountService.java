@@ -10,4 +10,6 @@ public interface AuthAccountService {
   Optional<AccountDto> findOpen(UUID accountId);
 
   boolean close(UUID accountId, Closure closure);
+
+  void raiseLevel(UUID accountId, int level);
 }
