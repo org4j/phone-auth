@@ -109,3 +109,14 @@ databaseChangeLog:
                   type: uuid
                   constraints: { primaryKey: true, foreignKeyName: fk_session_signature_session, referencedTableSchemaName: "${phone-auth.schema}", referencedTableName: session, referencedColumnNames: id }
               - column: { name: signed_at, type: timestamptz, constraints: { nullable: false } }
+  - changeSet:
+      id: phone-auth-003-key-not-device-id
+      author: phone-auth
+      changes:
+        - dropColumn: { schemaName: "${phone-auth.schema}", tableName: phone, columnName: device_id }
+        - dropColumn: { schemaName: "${phone-auth.schema}", tableName: consent, columnName: device_id }
+        - addColumn:
+            schemaName: ${phone-auth.schema}
+            tableName: consent
+            columns:
+              - column: { name: key_thumbprint, type: varchar(64), constraints: { nullable: false }, remarks: The DPoP key of the phone that gave it }

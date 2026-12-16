@@ -11,7 +11,6 @@ public record SignUp(
     String consentKind,
     String consentVersion,
     String key,
-    String deviceId,
     String address,
     UUID requestId) {
 

@@ -17,7 +17,7 @@ public class Consent extends Inserted<UUID> {
   private UUID accountId;
   private String kind;
   private String textVersion;
-  private String deviceId;
+  private String keyThumbprint;
   private String networkAddress;
   private Instant createdAt;
 
@@ -26,13 +26,13 @@ public class Consent extends Inserted<UUID> {
       UUID accountId,
       String kind,
       String textVersion,
-      String deviceId,
+      String keyThumbprint,
       String networkAddress) {
     this.id = id;
     this.accountId = accountId;
     this.kind = kind;
     this.textVersion = textVersion;
-    this.deviceId = deviceId;
+    this.keyThumbprint = keyThumbprint;
     this.networkAddress = networkAddress;
     this.createdAt = Instant.now();
   }

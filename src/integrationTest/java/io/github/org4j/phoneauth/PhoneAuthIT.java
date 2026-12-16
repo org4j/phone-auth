@@ -291,8 +291,7 @@ class PhoneAuthIT {
                 number,
                 "a new passphrase",
                 Locale.of("uz"),
-                other,
-                "d"));
+                other));
 
     assertThat(ticket.level()).isEqualTo(1);
     assertThat(auth.takeTicket(ticket.value(), other).level()).isEqualTo(1);
@@ -317,8 +316,7 @@ class PhoneAuthIT {
                     number,
                     "a new passphrase",
                     Locale.of("uz"),
-                    key,
-                    "d")));
+                    key)));
   }
 
   @Test
@@ -418,7 +416,7 @@ class PhoneAuthIT {
     SessionDto session = sessions.findOpenByKey(key).orElseThrow();
     assertThat(sessions.findOpen(claims.accountId(), key)).contains(session);
     assertThat(phones.find(claims.accountId(), session.phoneId()))
-        .contains(new PhoneDto(session.phoneId(), claims.accountId(), key, "device"));
+        .contains(new PhoneDto(session.phoneId(), claims.accountId(), key));
     assertThat(sessions.raiseLevel(session.id(), 3)).isTrue();
     assertThat(sessions.raiseLevel(session.id(), 3)).isFalse();
     assertThat(accounts.findOpen(claims.accountId())).map(AccountDto::highestLevel).contains(3);
@@ -451,9 +449,27 @@ class PhoneAuthIT {
     signUp();
     UUID accountId = auth.takeTicket(signIn("basic", key).value(), key).accountId();
 
-    consents.add(accountId, "BIOMETRIC", "2026-12", "device", "10.0.0.1");
+    consents.add(accountId, "BIOMETRIC", "2026-12", key, "10.0.0.1");
 
     assertThat(consentCount(accountId)).isEqualTo(2);
+  }
+
+  @Test
+  void fr12TheSignUpConsentRecordsTheDeviceByItsKey() {
+    signUp();
+    UUID accountId = auth.takeTicket(signIn("basic", key).value(), key).accountId();
+
+    assertThat(consentKey(accountId, "personal-data")).isEqualTo(key);
+  }
+
+  @Test
+  void fr12TheBiometricConsentRecordsTheDeviceByItsKey() {
+    signUp();
+    UUID accountId = auth.takeTicket(signIn("basic", key).value(), key).accountId();
+
+    consents.add(accountId, "BIOMETRIC", "2026-12", key, "10.0.0.1");
+
+    assertThat(consentKey(accountId, "BIOMETRIC")).isEqualTo(key);
   }
 
   @Test
@@ -518,7 +534,6 @@ class PhoneAuthIT {
             "personal-data",
             "2026-12",
             key,
-            "device",
             "10.0.0.1",
             UUID.randomUUID()));
 
@@ -532,8 +547,7 @@ class PhoneAuthIT {
             new Device("Pixel 9", "Android 16", "10.0.0.1"),
             UUID.randomUUID()));
     String signInStep = auth.verify(new CodeCheck(Flow.SIGN_IN, test, "TEST42", key)).token();
-    Ticket ticket =
-        auth.signIn(new SignIn(signInStep, test, PASSWORD, Locale.of("ru"), key, "device"));
+    Ticket ticket = auth.signIn(new SignIn(signInStep, test, PASSWORD, Locale.of("ru"), key));
 
     assertThat(ticket.level()).isEqualTo(1);
     assertThat(strong.sent.size() + basic.sent.size()).isEqualTo(before);
@@ -578,7 +592,6 @@ class PhoneAuthIT {
         "personal-data",
         "2026-12",
         key,
-        "device",
         "10.0.0.1",
         requestId);
   }
@@ -588,11 +601,11 @@ class PhoneAuthIT {
   }
 
   private Recovery recovery(String newPassword) {
-    return new Recovery("unused", number, newPassword, Locale.of("uz"), key, "device");
+    return new Recovery("unused", number, newPassword, Locale.of("uz"), key);
   }
 
   private SignIn signIn(String token, String password, String phoneKey) {
-    return new SignIn(token, number, password, Locale.of("ru"), phoneKey, "device");
+    return new SignIn(token, number, password, Locale.of("ru"), phoneKey);
   }
 
   private PasswordChange change(
@@ -630,6 +643,15 @@ class PhoneAuthIT {
         .sql("SELECT count(*) FROM auth.consent WHERE account_id = :account")
         .param("account", accountId)
         .query(Integer.class)
+        .single();
+  }
+
+  private String consentKey(UUID accountId, String kind) {
+    return JdbcClient.create(dataSource)
+        .sql("SELECT key_thumbprint FROM auth.consent WHERE account_id = :account AND kind = :kind")
+        .param("account", accountId)
+        .param("kind", kind)
+        .query(String.class)
         .single();
   }
 
