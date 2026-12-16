@@ -254,7 +254,7 @@ class PhoneAuthRepositoryIT {
   }
 
   private Phone phone(Account account, String key) {
-    return phones.saveAndFlush(new Phone(UUID.randomUUID(), account.getId(), key, "device"));
+    return phones.saveAndFlush(new Phone(UUID.randomUUID(), account.getId(), key));
   }
 
   private Session session(Account account, String key, int level) {

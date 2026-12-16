@@ -21,7 +21,6 @@ public final class PhoneAuthMapper {
   }
 
   public PhoneDto toPhoneDto(Phone phone) {
-    return new PhoneDto(
-        phone.getId(), phone.getAccountId(), phone.getKeyThumbprint(), phone.getDeviceId());
+    return new PhoneDto(phone.getId(), phone.getAccountId(), phone.getKeyThumbprint());
   }
 }

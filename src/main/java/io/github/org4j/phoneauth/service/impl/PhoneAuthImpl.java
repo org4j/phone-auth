@@ -180,7 +180,6 @@ public final class PhoneAuthImpl implements PhoneAuth {
         startSession(
             account,
             signIn.key(),
-            signIn.deviceId(),
             level(proof, account.getId(), signIn.phoneNumber(), signIn.language()));
     events.publishEvent(signedIn(account, session, signIn.phoneNumber()));
     return tickets.issue(session);
@@ -265,7 +264,7 @@ public final class PhoneAuthImpl implements PhoneAuth {
     int level = level(proof, account.getId(), recovery.phoneNumber(), recovery.language());
     accounts.updatePasswordHashById(account.getId(), passwords.hash(newPassword));
     lockout.succeeded(numberHash);
-    Session session = startSession(account, recovery.key(), recovery.deviceId(), level);
+    Session session = startSession(account, recovery.key(), level);
     events.publishEvent(new PasswordChanged(account.getId(), true));
     events.publishEvent(signedIn(account, session, recovery.phoneNumber()));
     return tickets.issue(session);
@@ -391,15 +390,14 @@ public final class PhoneAuthImpl implements PhoneAuth {
       transaction.executeWithoutResult(
           status -> {
             accounts.saveAndFlush(account);
-            phones.saveAndFlush(
-                new Phone(UUID.randomUUID(), account.getId(), signUp.key(), signUp.deviceId()));
+            phones.saveAndFlush(new Phone(UUID.randomUUID(), account.getId(), signUp.key()));
             consents.saveAndFlush(
                 new Consent(
                     UUID.randomUUID(),
                     account.getId(),
                     signUp.consentKind(),
                     signUp.consentVersion(),
-                    signUp.deviceId(),
+                    signUp.key(),
                     signUp.address()));
           });
     } catch (DataIntegrityViolationException e) {
@@ -473,7 +471,7 @@ public final class PhoneAuthImpl implements PhoneAuth {
         .orElseThrow(() -> new GeneralException(PhoneAuthExceptionStatus.SESSION_INVALID));
   }
 
-  private Session startSession(Account account, String key, String deviceId, int level) {
+  private Session startSession(Account account, String key, int level) {
     return Objects.requireNonNull(
         transaction.execute(
             status -> {
@@ -483,8 +481,7 @@ public final class PhoneAuthImpl implements PhoneAuth {
                       .orElseGet(
                           () ->
                               phones
-                                  .saveAndFlush(
-                                      new Phone(UUID.randomUUID(), account.getId(), key, deviceId))
+                                  .saveAndFlush(new Phone(UUID.randomUUID(), account.getId(), key))
                                   .getId());
               sessions.updateEndedAtByKeyThumbprint(key, Instant.now());
               Session session =

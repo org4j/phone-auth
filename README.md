@@ -34,7 +34,7 @@ The app's own work goes through two more services, so it never writes this libra
 |---|---|
 | `AuthAccountService` | find an open account (its language and highest level), close it for a reason |
 | `AuthSessionService` | find an open session by id, by account and key, or by key; end one phone's session or all of an account's; raise a session's level |
-| `AuthPhoneService` | find an account's phone: its DPoP key and device id |
+| `AuthPhoneService` | find an account's phone and its DPoP key |
 | `AuthConsentService` | record a consent |
 
 ## Seams
@@ -60,7 +60,7 @@ columns, read-only:
 | Table | Columns |
 |---|---|
 | `account` | `id`, `language`, `created_at`, `closed_at` |
-| `phone` | `id`, `account_id`, `key_thumbprint`, `device_id`, `created_at` |
+| `phone` | `id`, `account_id`, `key_thumbprint`, `created_at` |
 | `session` | `account_id`, `phone_id`, `level`, `ended_at` |
 
 ## Events
