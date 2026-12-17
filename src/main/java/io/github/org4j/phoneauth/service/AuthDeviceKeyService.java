@@ -12,8 +12,8 @@ public interface AuthDeviceKeyService {
 
   Challenge createChallenge(String keyThumbprint);
 
-  // Without a key, the phone must already have one; with one, it must be that one.
-  void register(UUID phoneId, String keyThumbprint, @Nullable DeviceKeyDto deviceKey);
+  // Without a key, the device must already have one; with one, it must be that one.
+  void register(UUID deviceId, String keyThumbprint, @Nullable DeviceKeyDto deviceKey);
 
   void sign(SessionDto session, String keyThumbprint, String challenge, String signature);
 

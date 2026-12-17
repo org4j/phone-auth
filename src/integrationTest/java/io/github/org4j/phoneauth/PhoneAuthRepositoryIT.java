@@ -3,19 +3,19 @@ package io.github.org4j.phoneauth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import io.github.org4j.phoneauth.entity.Account;
+import io.github.org4j.phoneauth.entity.Device;
 import io.github.org4j.phoneauth.entity.DeviceChallenge;
-import io.github.org4j.phoneauth.entity.Phone;
 import io.github.org4j.phoneauth.entity.Session;
-import io.github.org4j.phoneauth.repository.AccountRepository;
+import io.github.org4j.phoneauth.entity.User;
 import io.github.org4j.phoneauth.repository.DeviceChallengeRepository;
 import io.github.org4j.phoneauth.repository.DeviceKeyRepository;
-import io.github.org4j.phoneauth.repository.PhoneRepository;
+import io.github.org4j.phoneauth.repository.DeviceRepository;
 import io.github.org4j.phoneauth.repository.SessionRepository;
 import io.github.org4j.phoneauth.repository.SessionSignatureRepository;
-import io.github.org4j.phoneauth.service.AuthAccountService;
+import io.github.org4j.phoneauth.repository.UserRepository;
 import io.github.org4j.phoneauth.service.AuthDeviceKeyService;
-import io.github.org4j.phoneauth.service.AuthPhoneService;
+import io.github.org4j.phoneauth.service.AuthDeviceService;
+import io.github.org4j.phoneauth.service.AuthUserService;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.metamodel.EntityType;
 import java.time.Duration;
@@ -53,13 +53,13 @@ class PhoneAuthRepositoryIT {
   @Qualifier("authTransactionManager")
   PlatformTransactionManager transactionManager;
 
-  @Autowired AuthAccountService accountService;
-  @Autowired AuthPhoneService phoneService;
+  @Autowired AuthUserService userService;
+  @Autowired AuthDeviceService phoneService;
   @Autowired AuthDeviceKeyService deviceKeyService;
 
-  AccountRepository accounts;
+  UserRepository users;
   SessionRepository sessions;
-  PhoneRepository phones;
+  DeviceRepository devices;
   DeviceKeyRepository keys;
   DeviceChallengeRepository challenges;
   SessionSignatureRepository signatures;
@@ -67,9 +67,9 @@ class PhoneAuthRepositoryIT {
 
   @BeforeEach
   void repositories() {
-    accounts = field(accountService, "accounts");
-    sessions = field(accountService, "sessions");
-    phones = field(phoneService, "phones");
+    users = field(userService, "users");
+    sessions = field(userService, "sessions");
+    devices = field(phoneService, "devices");
     keys = field(deviceKeyService, "keys");
     challenges = field(deviceKeyService, "challenges");
     signatures = field(deviceKeyService, "signatures");
@@ -81,8 +81,8 @@ class PhoneAuthRepositoryIT {
     assertThat(entities.getMetamodel().getEntities())
         .extracting(EntityType::getName)
         .containsExactlyInAnyOrder(
-            "Account",
-            "Phone",
+            "User",
+            "Device",
             "Consent",
             "Session",
             "DeviceKey",
@@ -92,8 +92,8 @@ class PhoneAuthRepositoryIT {
 
   @Test
   void aNewRowWithATakenIdFailsAtTheInsertAndLeavesTheFirst() {
-    Account first = account();
-    Account taken = new Account(first.getId(), UUID.randomUUID().toString(), "other", "ru", 2);
+    User first = user();
+    User taken = new User(first.getId(), UUID.randomUUID().toString(), "other", "ru", 2);
 
     Throwable failure =
         catchThrowable(
@@ -101,103 +101,98 @@ class PhoneAuthRepositoryIT {
                 transaction.executeWithoutResult(
                     status -> {
                       try {
-                        accounts.saveAndFlush(taken);
+                        users.saveAndFlush(taken);
                       } catch (DataIntegrityViolationException e) {
                         throw new IllegalStateException("at the insert", e);
                       }
                     }));
 
     assertThat(failure).hasMessage("at the insert");
-    assertThat(accounts.findByIdAndClosedAtIsNull(first.getId()).orElseThrow().getPasswordHash())
+    assertThat(users.findByIdAndClosedAtIsNull(first.getId()).orElseThrow().getPasswordHash())
         .isEqualTo("hash");
   }
 
   @Test
   void aWriteWithoutTheCallersTransactionRunsInItsOwn() {
-    Account account = account();
+    User user = user();
 
-    accounts.updateLanguageById(account.getId(), "ru");
+    users.updateLanguageById(user.getId(), "ru");
 
-    assertThat(accounts.findByIdAndClosedAtIsNull(account.getId()).orElseThrow().getLanguage())
+    assertThat(users.findByIdAndClosedAtIsNull(user.getId()).orElseThrow().getLanguage())
         .isEqualTo("ru");
   }
 
   @Test
   void aReadAfterAnUpdateInTheSameTransactionSeesTheUpdate() {
-    Account account = account();
+    User user = user();
 
     String read =
         transaction.execute(
             status -> {
-              accounts.findByIdAndClosedAtIsNull(account.getId()).orElseThrow();
-              accounts.updatePasswordHashById(account.getId(), "changed");
-              return accounts
-                  .findByIdAndClosedAtIsNull(account.getId())
-                  .orElseThrow()
-                  .getPasswordHash();
+              users.findByIdAndClosedAtIsNull(user.getId()).orElseThrow();
+              users.updatePasswordHashById(user.getId(), "changed");
+              return users.findByIdAndClosedAtIsNull(user.getId()).orElseThrow().getPasswordHash();
             });
 
     assertThat(read).isEqualTo("changed");
   }
 
   @Test
-  void anAccountClosesOnceAndItsSessionsAreNoLongerOpen() {
-    Account account = account();
-    Session session = session(account, key(), 1);
+  void aUserClosesOnceAndItsSessionsAreNoLongerOpen() {
+    User user = user();
+    Session session = session(user, key(), 1);
 
-    assertThat(accounts.updateClosedAtById(account.getId(), NOW)).isOne();
-    assertThat(accounts.updateClosedAtById(account.getId(), NOW)).isZero();
+    assertThat(users.updateClosedAtById(user.getId(), NOW)).isOne();
+    assertThat(users.updateClosedAtById(user.getId(), NOW)).isZero();
     assertThat(sessions.findOpenById(session.getId())).isEmpty();
-    assertThat(accounts.findByIdAndClosedAtIsNull(account.getId())).isEmpty();
+    assertThat(users.findByIdAndClosedAtIsNull(user.getId())).isEmpty();
   }
 
   @Test
   void theHighestLevelOnlyRises() {
-    Account account = account();
+    User user = user();
 
-    accounts.updateHighestLevelById(account.getId(), 0);
-    assertThat(highestLevel(account)).isOne();
-    accounts.updateHighestLevelById(account.getId(), 3);
-    assertThat(highestLevel(account)).isEqualTo(3);
+    users.updateHighestLevelById(user.getId(), 0);
+    assertThat(highestLevel(user)).isOne();
+    users.updateHighestLevelById(user.getId(), 3);
+    assertThat(highestLevel(user)).isEqualTo(3);
   }
 
   @Test
   void aSessionsLevelOnlyRisesAndOnlyWhileItIsOpen() {
-    Account account = account();
-    Session session = session(account, key(), 2);
+    User user = user();
+    Session session = session(user, key(), 2);
 
     assertThat(sessions.updateLevelById(session.getId(), 1)).isZero();
     assertThat(sessions.updateLevelById(session.getId(), 2)).isZero();
     assertThat(sessions.updateLevelById(session.getId(), 3)).isOne();
-    assertThat(sessions.findAccountIdById(session.getId())).contains(account.getId());
-    sessions.updateEndedAtByAccountId(account.getId(), NOW);
+    assertThat(sessions.findUserIdById(session.getId())).contains(user.getId());
+    sessions.updateEndedAtByUserId(user.getId(), NOW);
     assertThat(sessions.updateLevelById(session.getId(), 4)).isZero();
   }
 
   @Test
   void endingTheOtherSessionsKeepsThisPhones() {
-    Account account = account();
+    User user = user();
     String own = key();
     String other = key();
-    session(account, own, 1);
-    session(account, other, 1);
+    session(user, own, 1);
+    session(user, other, 1);
 
-    sessions.updateEndedAtByAccountIdExceptKeyThumbprint(account.getId(), own, NOW);
+    sessions.updateEndedAtByUserIdExceptKeyThumbprint(user.getId(), own, NOW);
 
-    assertThat(sessions.findOpenByAccountIdAndKeyThumbprint(account.getId(), own)).isPresent();
-    assertThat(sessions.findOpenByAccountIdAndKeyThumbprint(account.getId(), other)).isEmpty();
+    assertThat(sessions.findOpenByUserIdAndKeyThumbprint(user.getId(), own)).isPresent();
+    assertThat(sessions.findOpenByUserIdAndKeyThumbprint(user.getId(), other)).isEmpty();
   }
 
   @Test
   void aSessionEndsOnceByItsPhone() {
-    Account account = account();
-    Session session = session(account, key(), 1);
+    User user = user();
+    Session session = session(user, key(), 1);
 
-    assertThat(
-            sessions.updateEndedAtByAccountIdAndPhoneId(account.getId(), session.getPhoneId(), NOW))
+    assertThat(sessions.updateEndedAtByUserIdAndDeviceId(user.getId(), session.getDeviceId(), NOW))
         .isOne();
-    assertThat(
-            sessions.updateEndedAtByAccountIdAndPhoneId(account.getId(), session.getPhoneId(), NOW))
+    assertThat(sessions.updateEndedAtByUserIdAndDeviceId(user.getId(), session.getDeviceId(), NOW))
         .isZero();
   }
 
@@ -230,17 +225,17 @@ class PhoneAuthRepositoryIT {
   }
 
   @Test
-  void aPhoneKeepsItsFirstKey() {
-    Phone phone = phone(account(), key());
+  void aDeviceKeepsItsFirstKey() {
+    Device device = device(user(), key());
 
-    assertThat(keys.insert(phone.getId(), "first", "attestation", NOW)).isOne();
-    assertThat(keys.insert(phone.getId(), "second", "attestation", NOW)).isZero();
-    assertThat(keys.findPublicKeyByPhoneId(phone.getId())).contains("first");
+    assertThat(keys.insert(device.getId(), "first", "attestation", NOW)).isOne();
+    assertThat(keys.insert(device.getId(), "second", "attestation", NOW)).isZero();
+    assertThat(keys.findPublicKeyByDeviceId(device.getId())).contains("first");
   }
 
   @Test
   void aSignatureKeepsTheLatestTime() {
-    Session session = session(account(), key(), 1);
+    Session session = session(user(), key(), 1);
 
     signatures.upsert(session.getId(), NOW);
     signatures.upsert(session.getId(), NOW.plusSeconds(5));
@@ -248,21 +243,21 @@ class PhoneAuthRepositoryIT {
     assertThat(signatures.findSignedAtBySessionId(session.getId())).contains(NOW.plusSeconds(5));
   }
 
-  private Account account() {
-    return accounts.saveAndFlush(
-        new Account(UUID.randomUUID(), UUID.randomUUID().toString(), "hash", "uz", 1));
+  private User user() {
+    return users.saveAndFlush(
+        new User(UUID.randomUUID(), UUID.randomUUID().toString(), "hash", "uz", 1));
   }
 
-  private Phone phone(Account account, String key) {
-    return phones.saveAndFlush(new Phone(UUID.randomUUID(), account.getId(), key));
+  private Device device(User user, String key) {
+    return devices.saveAndFlush(new Device(UUID.randomUUID(), user.getId(), key));
   }
 
-  private Session session(Account account, String key, int level) {
+  private Session session(User user, String key, int level) {
     return sessions.saveAndFlush(
-        new Session(UUID.randomUUID(), account.getId(), phone(account, key).getId(), key, level));
+        new Session(UUID.randomUUID(), user.getId(), device(user, key).getId(), key, level));
   }
 
-  // A phone has one open session, of any account: each test takes keys of its own.
+  // A device has one open session, of any user: each test takes keys of its own.
   private static String key() {
     return UUID.randomUUID().toString();
   }
@@ -273,8 +268,8 @@ class PhoneAuthRepositoryIT {
     return hash;
   }
 
-  private int highestLevel(Account account) {
-    return accounts.findByIdAndClosedAtIsNull(account.getId()).orElseThrow().getHighestLevel();
+  private int highestLevel(User user) {
+    return users.findByIdAndClosedAtIsNull(user.getId()).orElseThrow().getHighestLevel();
   }
 
   @SuppressWarnings("unchecked")

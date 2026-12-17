@@ -11,7 +11,7 @@ public record Code(
     String value,
     Duration lifetime,
     Locale language,
-    Device device,
+    DeviceInfo device,
     UUID sendId) {
 
   @Override

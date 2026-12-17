@@ -12,20 +12,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface DeviceKeyRepository extends Repository<DeviceKey, UUID> {
 
-  @Query("select k.publicKey from DeviceKey k where k.phoneId = :phoneId")
-  Optional<String> findPublicKeyByPhoneId(@Param("phoneId") UUID phoneId);
+  @Query("select k.publicKey from DeviceKey k where k.deviceId = :deviceId")
+  Optional<String> findPublicKeyByDeviceId(@Param("deviceId") UUID deviceId);
 
-  // 0 when the phone already has a key.
+  // 0 when the device already has a key.
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Transactional
   @Query(
       nativeQuery = true,
       value =
-          "INSERT INTO {h-schema}device_key (phone_id, public_key, attestation, created_at)"
-              + " VALUES (:phoneId, :publicKey, :attestation, :now)"
-              + " ON CONFLICT (phone_id) DO NOTHING")
+          "INSERT INTO {h-schema}device_key (device_id, public_key, attestation, created_at)"
+              + " VALUES (:deviceId, :publicKey, :attestation, :now)"
+              + " ON CONFLICT (device_id) DO NOTHING")
   int insert(
-      @Param("phoneId") UUID phoneId,
+      @Param("deviceId") UUID deviceId,
       @Param("publicKey") String publicKey,
       @Param("attestation") String attestation,
       @Param("now") Instant now);

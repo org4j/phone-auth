@@ -16,13 +16,13 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Where the accounts live and how passwords are kept.
+ * Where the users live and how passwords are kept.
  *
  * @param schema the app's schema that includes {@code db/changelog/platform-phone-auth.yaml}
  * @param dataSource the name of the app's data source bean for that schema
  * @param transactionManager the name of the app's JPA transaction manager bean for that schema
  * @param entityManagerFactory the name of the app's entity manager factory bean for that schema; it
- *     names {@code io.github.org4j.phoneauth.entity.Account} among its entities
+ *     names {@code io.github.org4j.phoneauth.entity.User} among its entities
  * @param hashSecret the key of the hash that numbers, requests and tickets are kept as
  * @param requestIdLifetime how long a request id answers a repeat with the first answer
  * @param passwords the Argon2id parameters and the lockout of wrong passwords

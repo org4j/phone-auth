@@ -8,11 +8,11 @@ org4j:
         message-en: "The service is not available now. Try again later."
         message-ru: "Сервис сейчас недоступен. Повторите попытку позже."
         message-uz: "Xizmat vaqtinça işlamayapti. Keyinroq qayta urinib köring."
-      ACCOUNT_EXISTS:
+      USER_EXISTS:
         http-code: 409
-        title: account-exists
+        title: user-exists
         is-loggable: false
-        message-en: "This number already has an account. Sign in instead."
+        message-en: "This number is already signed up. Sign in instead."
         message-ru: "У этого номера уже есть аккаунт. Войдите в него."
         message-uz: "Bu raqamga hisob allaqaçon oçilgan. Iltimos, hisobingizga kiring."
       PASSWORD_WEAK:

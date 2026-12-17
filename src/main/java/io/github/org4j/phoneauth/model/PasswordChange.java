@@ -3,9 +3,9 @@ package io.github.org4j.phoneauth.model;
 import java.util.UUID;
 
 public record PasswordChange(
-    UUID accountId,
+    UUID userId,
     String key,
-    String stepToken,
+    String flowToken,
     String currentPassword,
     String newPassword,
     boolean endOtherSessions,

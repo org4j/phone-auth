@@ -12,26 +12,26 @@ import io.github.org4j.phoneauth.job.DeviceChallengePurgeJob;
 import io.github.org4j.phoneauth.job.RequestIdPurgeJob;
 import io.github.org4j.phoneauth.mapper.PhoneAuthMapper;
 import io.github.org4j.phoneauth.property.PhoneAuthProperties;
-import io.github.org4j.phoneauth.repository.AccountRepository;
 import io.github.org4j.phoneauth.repository.ConsentRepository;
 import io.github.org4j.phoneauth.repository.DeviceChallengeRepository;
 import io.github.org4j.phoneauth.repository.DeviceKeyRepository;
-import io.github.org4j.phoneauth.repository.PhoneRepository;
+import io.github.org4j.phoneauth.repository.DeviceRepository;
 import io.github.org4j.phoneauth.repository.SessionRepository;
 import io.github.org4j.phoneauth.repository.SessionSignatureRepository;
+import io.github.org4j.phoneauth.repository.UserRepository;
 import io.github.org4j.phoneauth.service.Assurance;
-import io.github.org4j.phoneauth.service.AuthAccountService;
 import io.github.org4j.phoneauth.service.AuthConsentService;
 import io.github.org4j.phoneauth.service.AuthDeviceKeyService;
-import io.github.org4j.phoneauth.service.AuthPhoneService;
+import io.github.org4j.phoneauth.service.AuthDeviceService;
 import io.github.org4j.phoneauth.service.AuthSessionService;
+import io.github.org4j.phoneauth.service.AuthUserService;
 import io.github.org4j.phoneauth.service.CodeChannel;
 import io.github.org4j.phoneauth.service.PhoneAuth;
-import io.github.org4j.phoneauth.service.impl.AuthAccountServiceImpl;
 import io.github.org4j.phoneauth.service.impl.AuthConsentServiceImpl;
 import io.github.org4j.phoneauth.service.impl.AuthDeviceKeyServiceImpl;
-import io.github.org4j.phoneauth.service.impl.AuthPhoneServiceImpl;
+import io.github.org4j.phoneauth.service.impl.AuthDeviceServiceImpl;
 import io.github.org4j.phoneauth.service.impl.AuthSessionServiceImpl;
+import io.github.org4j.phoneauth.service.impl.AuthUserServiceImpl;
 import io.github.org4j.phoneauth.service.impl.PasswordLockout;
 import io.github.org4j.phoneauth.service.impl.Passwords;
 import io.github.org4j.phoneauth.service.impl.PhoneAuthImpl;
@@ -64,7 +64,7 @@ public class PhoneAuthAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   Assurance phoneAuthAssurance() {
-    return (proof, accountId, phoneNumber, language) -> PhoneAuthConstants.FIRST_LEVEL;
+    return (proof, userId, phoneNumber, language) -> PhoneAuthConstants.FIRST_LEVEL;
   }
 
   @Bean
@@ -75,10 +75,10 @@ public class PhoneAuthAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  AuthAccountService authAccountService(
+  AuthUserService authUserService(
       PhoneAuthProperties properties, BeanFactory beans, ApplicationEventPublisher events) {
-    return new AuthAccountServiceImpl(
-        accounts(properties, beans),
+    return new AuthUserServiceImpl(
+        users(properties, beans),
         sessions(properties, beans),
         transaction(properties, beans),
         events,
@@ -91,7 +91,7 @@ public class PhoneAuthAutoConfiguration {
       PhoneAuthProperties properties, BeanFactory beans, ApplicationEventPublisher events) {
     return new AuthSessionServiceImpl(
         sessions(properties, beans),
-        accounts(properties, beans),
+        users(properties, beans),
         transaction(properties, beans),
         events,
         new PhoneAuthMapper());
@@ -99,9 +99,9 @@ public class PhoneAuthAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  AuthPhoneService authPhoneService(PhoneAuthProperties properties, BeanFactory beans) {
-    return new AuthPhoneServiceImpl(
-        repository(PhoneRepository.class, properties, beans), new PhoneAuthMapper());
+  AuthDeviceService authDeviceService(PhoneAuthProperties properties, BeanFactory beans) {
+    return new AuthDeviceServiceImpl(
+        repository(DeviceRepository.class, properties, beans), new PhoneAuthMapper());
   }
 
   @Bean
@@ -138,7 +138,7 @@ public class PhoneAuthAutoConfiguration {
       ValkeyKeys valkey,
       List<CodeChannel> channels,
       Assurance assurance,
-      AuthAccountService authAccounts,
+      AuthUserService authUsers,
       ObjectProvider<JsonMapper> json,
       ApplicationEventPublisher events) {
     KeyedHash hash = new KeyedHash(properties.hashSecret());
@@ -147,12 +147,12 @@ public class PhoneAuthAutoConfiguration {
         otpProperties.ttl(),
         channels,
         assurance,
-        accounts(properties, beans),
-        repository(PhoneRepository.class, properties, beans),
+        users(properties, beans),
+        repository(DeviceRepository.class, properties, beans),
         sessions(properties, beans),
         repository(ConsentRepository.class, properties, beans),
         transaction(properties, beans),
-        authAccounts,
+        authUsers,
         hash,
         new Passwords(properties.passwords()),
         new PasswordLockout(valkey, properties.passwords()),
@@ -177,8 +177,8 @@ public class PhoneAuthAutoConfiguration {
         Clock.systemUTC());
   }
 
-  private static AccountRepository accounts(PhoneAuthProperties properties, BeanFactory beans) {
-    return repository(AccountRepository.class, properties, beans);
+  private static UserRepository users(PhoneAuthProperties properties, BeanFactory beans) {
+    return repository(UserRepository.class, properties, beans);
   }
 
   private static SessionRepository sessions(PhoneAuthProperties properties, BeanFactory beans) {

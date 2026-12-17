@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 public record SignUp(
-    String stepToken,
+    String flowToken,
     String phoneNumber,
     String password,
     Locale language,

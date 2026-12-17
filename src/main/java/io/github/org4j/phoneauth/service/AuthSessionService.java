@@ -8,13 +8,13 @@ public interface AuthSessionService {
 
   Optional<SessionDto> findOpen(UUID id);
 
-  Optional<SessionDto> findOpen(UUID accountId, String key);
+  Optional<SessionDto> findOpen(UUID userId, String key);
 
   Optional<SessionDto> findOpenByKey(String key);
 
-  boolean end(UUID accountId, UUID phoneId);
+  boolean end(UUID userId, UUID deviceId);
 
-  void endAll(UUID accountId);
+  void endAll(UUID userId);
 
   boolean raiseLevel(UUID id, int level);
 }

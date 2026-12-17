@@ -17,8 +17,8 @@ import org.jspecify.annotations.Nullable;
 public class Session extends Inserted<UUID> {
 
   @Id private UUID id;
-  private UUID accountId;
-  private UUID phoneId;
+  private UUID userId;
+  private UUID deviceId;
   private String keyThumbprint;
 
   @JdbcTypeCode(SqlTypes.SMALLINT)
@@ -27,10 +27,10 @@ public class Session extends Inserted<UUID> {
   private Instant createdAt;
   private @Nullable Instant endedAt;
 
-  public Session(UUID id, UUID accountId, UUID phoneId, String keyThumbprint, int level) {
+  public Session(UUID id, UUID userId, UUID deviceId, String keyThumbprint, int level) {
     this.id = id;
-    this.accountId = accountId;
-    this.phoneId = phoneId;
+    this.userId = userId;
+    this.deviceId = deviceId;
     this.keyThumbprint = keyThumbprint;
     this.level = level;
     this.createdAt = Instant.now();

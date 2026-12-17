@@ -2,6 +2,7 @@ package io.github.org4j.phoneauth.entity;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -12,9 +13,10 @@ import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 @Entity
+@Table(name = "users")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Account extends Inserted<UUID> {
+public class User extends Inserted<UUID> {
 
   @Id private UUID id;
   private String phoneNumberHash;
@@ -27,7 +29,7 @@ public class Account extends Inserted<UUID> {
   private Instant createdAt;
   private @Nullable Instant closedAt;
 
-  public Account(
+  public User(
       UUID id, String phoneNumberHash, String passwordHash, String language, int highestLevel) {
     this.id = id;
     this.phoneNumberHash = phoneNumberHash;

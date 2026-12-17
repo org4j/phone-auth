@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class DeviceKey {
 
-  @Id private UUID phoneId;
+  @Id private UUID deviceId;
   private String publicKey;
   private String attestation;
   private Instant createdAt;

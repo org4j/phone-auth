@@ -11,16 +11,16 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Phone extends Inserted<UUID> {
+public class Device extends Inserted<UUID> {
 
   @Id private UUID id;
-  private UUID accountId;
+  private UUID userId;
   private String keyThumbprint;
   private Instant createdAt;
 
-  public Phone(UUID id, UUID accountId, String keyThumbprint) {
+  public Device(UUID id, UUID userId, String keyThumbprint) {
     this.id = id;
-    this.accountId = accountId;
+    this.userId = userId;
     this.keyThumbprint = keyThumbprint;
     this.createdAt = Instant.now();
   }

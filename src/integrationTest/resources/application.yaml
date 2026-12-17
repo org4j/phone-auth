@@ -12,7 +12,7 @@ org4j:
     send-window: 24h
     max-sends: 100
     resend-after: 0s
-    step-ttl: 5m
+    flow-token-ttl: 5m
   phone-auth:
     schema: auth
     data-source: authDataSource

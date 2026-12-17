@@ -4,8 +4,8 @@ import io.github.org4j.phoneauth.event.LevelRaised;
 import io.github.org4j.phoneauth.event.SessionEnded;
 import io.github.org4j.phoneauth.mapper.PhoneAuthMapper;
 import io.github.org4j.phoneauth.model.SessionDto;
-import io.github.org4j.phoneauth.repository.AccountRepository;
 import io.github.org4j.phoneauth.repository.SessionRepository;
+import io.github.org4j.phoneauth.repository.UserRepository;
 import io.github.org4j.phoneauth.service.AuthSessionService;
 import java.time.Instant;
 import java.util.List;
@@ -20,7 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public final class AuthSessionServiceImpl implements AuthSessionService {
 
   private final SessionRepository sessions;
-  private final AccountRepository accounts;
+  private final UserRepository users;
   private final TransactionTemplate transaction;
   private final ApplicationEventPublisher events;
   private final PhoneAuthMapper mapper;
@@ -31,8 +31,8 @@ public final class AuthSessionServiceImpl implements AuthSessionService {
   }
 
   @Override
-  public Optional<SessionDto> findOpen(UUID accountId, String key) {
-    return sessions.findOpenByAccountIdAndKeyThumbprint(accountId, key).map(mapper::toSessionDto);
+  public Optional<SessionDto> findOpen(UUID userId, String key) {
+    return sessions.findOpenByUserIdAndKeyThumbprint(userId, key).map(mapper::toSessionDto);
   }
 
   @Override
@@ -41,45 +41,45 @@ public final class AuthSessionServiceImpl implements AuthSessionService {
   }
 
   @Override
-  public boolean end(UUID accountId, UUID phoneId) {
-    if (sessions.updateEndedAtByAccountIdAndPhoneId(accountId, phoneId, Instant.now()) == 0) {
+  public boolean end(UUID userId, UUID deviceId) {
+    if (sessions.updateEndedAtByUserIdAndDeviceId(userId, deviceId, Instant.now()) == 0) {
       return false;
     }
-    events.publishEvent(new SessionEnded(accountId, phoneId));
+    events.publishEvent(new SessionEnded(userId, deviceId));
     return true;
   }
 
   @Override
-  public void endAll(UUID accountId) {
+  public void endAll(UUID userId) {
     List<SessionDto> ended =
         Objects.requireNonNull(
             transaction.execute(
                 status -> {
                   List<SessionDto> open =
-                      sessions.findByAccountIdAndEndedAtIsNull(accountId).stream()
+                      sessions.findByUserIdAndEndedAtIsNull(userId).stream()
                           .map(mapper::toSessionDto)
                           .toList();
                   sessions.updateEndedAtByIdIn(
                       open.stream().map(SessionDto::id).toList(), Instant.now());
                   return open;
                 }));
-    ended.forEach(session -> events.publishEvent(new SessionEnded(accountId, session.phoneId())));
+    ended.forEach(session -> events.publishEvent(new SessionEnded(userId, session.deviceId())));
   }
 
   @Override
   public boolean raiseLevel(UUID id, int level) {
-    Optional<UUID> accountId =
+    Optional<UUID> userId =
         Objects.requireNonNull(
             transaction.execute(
                 status -> {
                   if (sessions.updateLevelById(id, level) == 0) {
                     return Optional.<UUID>empty();
                   }
-                  UUID account = sessions.findAccountIdById(id).orElseThrow();
-                  accounts.updateHighestLevelById(account, level);
-                  return Optional.of(account);
+                  UUID user = sessions.findUserIdById(id).orElseThrow();
+                  users.updateHighestLevelById(user, level);
+                  return Optional.of(user);
                 }));
-    accountId.ifPresent(account -> events.publishEvent(new LevelRaised(account, id, level)));
-    return accountId.isPresent();
+    userId.ifPresent(user -> events.publishEvent(new LevelRaised(user, id, level)));
+    return userId.isPresent();
   }
 }

@@ -12,7 +12,7 @@ public final class AuthConsentServiceImpl implements AuthConsentService {
   private final ConsentRepository consents;
 
   @Override
-  public void add(UUID accountId, String kind, String version, String key, String address) {
-    consents.saveAndFlush(new Consent(UUID.randomUUID(), accountId, kind, version, key, address));
+  public void add(UUID userId, String kind, String version, String key, String address) {
+    consents.saveAndFlush(new Consent(UUID.randomUUID(), userId, kind, version, key, address));
   }
 }

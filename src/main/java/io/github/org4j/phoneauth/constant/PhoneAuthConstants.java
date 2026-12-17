@@ -28,10 +28,10 @@ public final class PhoneAuthConstants {
   public static final Duration TICKET_LIFETIME = Duration.ofSeconds(60);
   public static final int TICKET_BYTES = 32;
 
-  public static final String REQUEST_CODE = "requestCode";
+  public static final String SEND_CODE = "sendCode";
   public static final String SIGN_UP = "signUp";
-  public static final String CHANGE_PASSWORD = "changePassword";
-  public static final String DELETE_ACCOUNT = "deleteAccount";
+  public static final String UPDATE_PASSWORD = "updatePassword";
+  public static final String CLOSE_USER = "closeUser";
   public static final String PURGE_EVERY = "PT1H";
   public static final String CHALLENGE_PURGE_EVERY = "PT10M";
 

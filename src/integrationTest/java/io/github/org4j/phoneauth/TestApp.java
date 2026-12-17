@@ -2,7 +2,7 @@ package io.github.org4j.phoneauth;
 
 import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.persistence.EnableModulePersistence;
-import io.github.org4j.phoneauth.entity.Account;
+import io.github.org4j.phoneauth.entity.User;
 import io.github.org4j.phoneauth.enums.PhoneAuthExceptionStatus;
 import io.github.org4j.phoneauth.model.Code;
 import io.github.org4j.phoneauth.model.Proof;
@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
     schema = "auth",
     prefix = "app.db.auth",
     changelog = "db/changelog/auth.yaml",
-    entities = Account.class)
+    entities = User.class)
 class TestApp {
 
   static final class Recording implements CodeChannel {
@@ -72,7 +72,7 @@ class TestApp {
   Assurance assurance() {
     return new Assurance() {
       @Override
-      public int level(Proof proof, UUID accountId, String phoneNumber, Locale language) {
+      public int level(Proof proof, UUID userId, String phoneNumber, Locale language) {
         return proof.channel().equals("strong") ? 2 : 1;
       }
 
@@ -87,7 +87,7 @@ class TestApp {
       }
 
       @Override
-      public void admit(Proof proof, UUID accountId, String phoneNumber) {
+      public void admit(Proof proof, UUID userId, String phoneNumber) {
         if (proof.channel().equals("strong")) {
           throw new GeneralException(PhoneAuthExceptionStatus.LEVEL_TOO_LOW);
         }
