@@ -10,7 +10,7 @@ public record CodeRequest(
     String channel,
     String key,
     Locale language,
-    Device device,
+    DeviceInfo device,
     UUID requestId) {
 
   @Override

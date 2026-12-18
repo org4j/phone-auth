@@ -4,5 +4,5 @@ import java.util.UUID;
 
 public interface AuthConsentService {
 
-  void add(UUID accountId, String kind, String version, String key, String address);
+  void add(UUID userId, String kind, String version, String key, String address);
 }

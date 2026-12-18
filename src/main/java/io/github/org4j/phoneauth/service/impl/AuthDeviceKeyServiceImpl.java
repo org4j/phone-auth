@@ -53,8 +53,8 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
   }
 
   @Override
-  public void register(UUID phoneId, String keyThumbprint, @Nullable DeviceKeyDto deviceKey) {
-    Optional<String> registered = keys.findPublicKeyByPhoneId(phoneId);
+  public void register(UUID deviceId, String keyThumbprint, @Nullable DeviceKeyDto deviceKey) {
+    Optional<String> registered = keys.findPublicKeyByDeviceId(deviceId);
     if (deviceKey == null) {
       if (registered.isEmpty()) {
         throw invalid();
@@ -73,13 +73,14 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
             .find(deviceKey.platform())
             .orElseThrow(
                 () -> {
-                  log.error("Device key attestation is not set up for {}", deviceKey.platform());
+                  log.error(
+                      "DeviceInfo key attestation is not set up for {}", deviceKey.platform());
                   return invalid();
                 });
     attestation.verify(publicKey, deviceKey.attestation(), bound(keyThumbprint, publicKey));
     // A concurrent registration won: only the same key is accepted.
-    if (keys.insert(phoneId, deviceKey.publicKey(), deviceKey.attestation(), Instant.now()) == 0
-        && !keys.findPublicKeyByPhoneId(phoneId).orElseThrow().equals(deviceKey.publicKey())) {
+    if (keys.insert(deviceId, deviceKey.publicKey(), deviceKey.attestation(), Instant.now()) == 0
+        && !keys.findPublicKeyByDeviceId(deviceId).orElseThrow().equals(deviceKey.publicKey())) {
       throw invalid();
     }
   }
@@ -92,7 +93,7 @@ public final class AuthDeviceKeyServiceImpl implements AuthDeviceKeyService {
       throw invalid();
     }
     String registered =
-        keys.findPublicKeyByPhoneId(session.phoneId())
+        keys.findPublicKeyByDeviceId(session.deviceId())
             .orElseThrow(AuthDeviceKeyServiceImpl::invalid);
     if (!verified(publicKey(registered), challenge, signature)) {
       throw invalid();

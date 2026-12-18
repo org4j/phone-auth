@@ -1,7 +1,6 @@
 package io.github.org4j.phoneauth.enums;
 
-public enum Closure {
-  DELETED,
+public enum ClosureReason {
   CONSENT_WITHDRAWN,
   NUMBER_REISSUED
 }

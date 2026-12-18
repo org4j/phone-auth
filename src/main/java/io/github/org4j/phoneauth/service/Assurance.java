@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public interface Assurance {
 
-  int level(Proof proof, UUID accountId, String phoneNumber, Locale language);
+  int level(Proof proof, UUID userId, String phoneNumber, Locale language);
 
   default boolean recovers(Proof proof, int highestLevel) {
     return highestLevel <= PhoneAuthConstants.FIRST_LEVEL;
@@ -17,5 +17,5 @@ public interface Assurance {
     return highestLevel <= PhoneAuthConstants.FIRST_LEVEL;
   }
 
-  default void admit(Proof proof, UUID accountId, String phoneNumber) {}
+  default void admit(Proof proof, UUID userId, String phoneNumber) {}
 }

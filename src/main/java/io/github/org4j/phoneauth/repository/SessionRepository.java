@@ -17,28 +17,28 @@ import org.springframework.transaction.annotation.Transactional;
 public interface SessionRepository extends Repository<Session, UUID> {
 
   @Query(
-      "select s from Session s join Account a on a.id = s.accountId"
+      "select s from Session s join User a on a.id = s.userId"
           + " where s.id = :id and s.endedAt is null and a.closedAt is null")
   Optional<Session> findOpenById(@Param("id") UUID id);
 
   @Query(
-      "select s from Session s join Account a on a.id = s.accountId"
-          + " where s.accountId = :accountId and s.keyThumbprint = :keyThumbprint"
+      "select s from Session s join User a on a.id = s.userId"
+          + " where s.userId = :userId and s.keyThumbprint = :keyThumbprint"
           + " and s.endedAt is null and a.closedAt is null")
-  Optional<Session> findOpenByAccountIdAndKeyThumbprint(
-      @Param("accountId") UUID accountId, @Param("keyThumbprint") String keyThumbprint);
+  Optional<Session> findOpenByUserIdAndKeyThumbprint(
+      @Param("userId") UUID userId, @Param("keyThumbprint") String keyThumbprint);
 
   @Query(
-      "select s from Session s join Account a on a.id = s.accountId"
+      "select s from Session s join User a on a.id = s.userId"
           + " where s.keyThumbprint = :keyThumbprint and s.endedAt is null and a.closedAt is null")
   Optional<Session> findOpenByKeyThumbprint(@Param("keyThumbprint") String keyThumbprint);
 
   // Locked, so the sessions found are the ones ended.
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  List<Session> findByAccountIdAndEndedAtIsNull(UUID accountId);
+  List<Session> findByUserIdAndEndedAtIsNull(UUID userId);
 
-  @Query("select s.accountId from Session s where s.id = :id")
-  Optional<UUID> findAccountIdById(@Param("id") UUID id);
+  @Query("select s.userId from Session s where s.id = :id")
+  Optional<UUID> findUserIdById(@Param("id") UUID id);
 
   Session saveAndFlush(Session session);
 
@@ -50,7 +50,7 @@ public interface SessionRepository extends Repository<Session, UUID> {
           + " where s.id = :id and s.endedAt is null and s.level < :level")
   int updateLevelById(@Param("id") UUID id, @Param("level") int level);
 
-  // Of any account: a phone has one open session.
+  // Of any user: a device has one open session.
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Transactional
   @Query(
@@ -62,20 +62,20 @@ public interface SessionRepository extends Repository<Session, UUID> {
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Transactional
   @Query(
-      "update Session s set s.endedAt = :now where s.accountId = :accountId"
+      "update Session s set s.endedAt = :now where s.userId = :userId"
           + " and s.keyThumbprint = :keyThumbprint and s.endedAt is null")
-  void updateEndedAtByAccountIdAndKeyThumbprint(
-      @Param("accountId") UUID accountId,
+  void updateEndedAtByUserIdAndKeyThumbprint(
+      @Param("userId") UUID userId,
       @Param("keyThumbprint") String keyThumbprint,
       @Param("now") Instant now);
 
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Transactional
   @Query(
-      "update Session s set s.endedAt = :now where s.accountId = :accountId"
+      "update Session s set s.endedAt = :now where s.userId = :userId"
           + " and s.keyThumbprint <> :keyThumbprint and s.endedAt is null")
-  void updateEndedAtByAccountIdExceptKeyThumbprint(
-      @Param("accountId") UUID accountId,
+  void updateEndedAtByUserIdExceptKeyThumbprint(
+      @Param("userId") UUID userId,
       @Param("keyThumbprint") String keyThumbprint,
       @Param("now") Instant now);
 
@@ -83,17 +83,14 @@ public interface SessionRepository extends Repository<Session, UUID> {
   @Transactional
   @Query(
       "update Session s set s.endedAt = :now"
-          + " where s.accountId = :accountId and s.phoneId = :phoneId and s.endedAt is null")
-  int updateEndedAtByAccountIdAndPhoneId(
-      @Param("accountId") UUID accountId,
-      @Param("phoneId") UUID phoneId,
-      @Param("now") Instant now);
+          + " where s.userId = :userId and s.deviceId = :deviceId and s.endedAt is null")
+  int updateEndedAtByUserIdAndDeviceId(
+      @Param("userId") UUID userId, @Param("deviceId") UUID deviceId, @Param("now") Instant now);
 
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Transactional
-  @Query(
-      "update Session s set s.endedAt = :now where s.accountId = :accountId and s.endedAt is null")
-  void updateEndedAtByAccountId(@Param("accountId") UUID accountId, @Param("now") Instant now);
+  @Query("update Session s set s.endedAt = :now where s.userId = :userId and s.endedAt is null")
+  void updateEndedAtByUserId(@Param("userId") UUID userId, @Param("now") Instant now);
 
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Transactional

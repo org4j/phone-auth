@@ -1,8 +1,8 @@
 # phone-auth
 
-Sign-up, sign-in and sign-out by phone for any module, behind one interface: one-time codes,
-passwords, sessions bound to the phone's DPoP key, and single-use tickets a token server exchanges
-for tokens. Being extracted from org4j's `customer` service; nothing is released yet.
+Sign-up, sign-in and sign-out by phone number for any module, behind one interface: one-time codes,
+passwords, sessions bound to the device's DPoP key, and single-use tickets a token server exchanges
+for tokens. Being extracted from org4j's `user` service; nothing is released yet.
 
 ```groovy
 implementation libs.phoneAuth
@@ -14,27 +14,27 @@ implementation libs.phoneAuth
 
 | Operation | What it does |
 |---|---|
-| request and verify a code | a code through the provider its assurance names; a right code gives a single-use step token |
-| sign up | an account at level 1 with an Argon2id password and the consents given |
-| sign in | a session on this phone at the level its code proves, and a 60-second ticket |
-| sign out | ends this phone's session |
-| change the password | with a code and the current one; a session at least as high as the account's highest level |
-| recover the password | with a code, when the app's `Assurance` finds the proof enough for the account's highest level; a session on this phone follows |
-| change the language | from any session |
-| delete the account, withdraw consent | the level rule; deletion also takes a code and the password. The account closes and its number is free |
-| take a ticket, check a refresh | for the token server, before it issues or refreshes tokens |
+| request and verify a code | a code through the provider its assurance names; a right code gives a single-use flow token |
+| sign up | a user at level 1 with an Argon2id password and the consents given |
+| sign in | a session on this device at the level its code proves, and a 60-second ticket |
+| sign out | ends this device's session |
+| update the password | with a code and the current one; a session at least as high as the user's highest level |
+| recover the password | with a code, when the app's `Assurance` finds the proof enough for the user's highest level; a session on this device follows |
+| update the language | from any session |
+| close the user | the level rule, a code and the password. The user closes for withdrawn consent and its number is free |
+| redeem a ticket, verify a refresh | for the token server, before it issues or refreshes tokens |
 
-A refusal is a `GeneralException`: a wrong, expired or too frequent code and a bad step token come as
-the otp library's own `OTP_…` errors, with their status and messages; the rest as
+A refusal is a `GeneralException`: a wrong, expired or too frequent code and a bad flow token come as
+the otp library's own errors (`OTP_…`, `FLOW_TOKEN_INVALID`), with their status and messages; the rest as
 `PhoneAuthExceptionStatus`.
 
 The app's own work goes through two more services, so it never writes this library's tables:
 
 | Service | What the app does with it |
 |---|---|
-| `AuthAccountService` | find an open account (its language and highest level), close it for a reason |
-| `AuthSessionService` | find an open session by id, by account and key, or by key; end one phone's session or all of an account's; raise a session's level |
-| `AuthPhoneService` | find an account's phone and its DPoP key |
+| `AuthUserService` | find an open user (its language and highest level), close it for a reason |
+| `AuthSessionService` | find an open session by id, by user and key, or by key; end one device's session or all of a user's; raise a session's level |
+| `AuthDeviceService` | find a user's device and its DPoP key |
 | `AuthConsentService` | record a consent |
 
 ## Seams
@@ -50,23 +50,23 @@ Everything else is a setting: consents, texts, password and lockout rules, test 
 
 ## Data
 
-The account (credentials only), its phones, sessions, consents and request ids live in the app's
-own schema: its changelog includes this library's. Codes, step tokens and tickets live in Valkey.
-The app links its own data to the account's id.
+The user (credentials only), its devices, sessions, consents and request ids live in the app's
+own schema: its changelog includes this library's. Codes, flow tokens and tickets live in Valkey.
+The app links its own data to the user's id.
 
 The app writes these tables only through the services above. Its own queries may join these
 columns, read-only:
 
 | Table | Columns |
 |---|---|
-| `account` | `id`, `language`, `created_at`, `closed_at` |
-| `phone` | `id`, `account_id`, `key_thumbprint`, `created_at` |
-| `session` | `account_id`, `phone_id`, `level`, `ended_at` |
+| `users` | `id`, `language`, `created_at`, `closed_at` |
+| `device` | `id`, `user_id`, `key_thumbprint`, `created_at` |
+| `session` | `user_id`, `device_id`, `level`, `ended_at` |
 
 ## Events
 
-Published as each change is made: `AccountOpened`, `SignedIn`, `SignedOut`, `PasswordChanged`,
-`SignInLocked`, `AccountClosed`, `SessionEnded` and `LevelRaised`. A change made inside the app's
+Published as each change is made: `SignedUp`, `SignedIn`, `SignedOut`, `PasswordChanged`,
+`SignInLocked`, `UserClosed`, `SessionEnded` and `LevelRaised`. A change made inside the app's
 own transaction is published before that transaction commits: a listener that must act only after
 the commit uses `@TransactionalEventListener`. The app sends its own messages from them, such as an
 alert after a sign-in. With scheduling on (`@EnableScheduling`), request ids older than

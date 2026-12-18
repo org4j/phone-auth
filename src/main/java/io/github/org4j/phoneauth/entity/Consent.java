@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 public class Consent extends Inserted<UUID> {
 
   @Id private UUID id;
-  private UUID accountId;
+  private UUID userId;
   private String kind;
   private String textVersion;
   private String keyThumbprint;
@@ -23,13 +23,13 @@ public class Consent extends Inserted<UUID> {
 
   public Consent(
       UUID id,
-      UUID accountId,
+      UUID userId,
       String kind,
       String textVersion,
       String keyThumbprint,
       String networkAddress) {
     this.id = id;
-    this.accountId = accountId;
+    this.userId = userId;
     this.kind = kind;
     this.textVersion = textVersion;
     this.keyThumbprint = keyThumbprint;

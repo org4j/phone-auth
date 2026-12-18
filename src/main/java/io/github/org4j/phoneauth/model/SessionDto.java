@@ -2,4 +2,4 @@ package io.github.org4j.phoneauth.model;
 
 import java.util.UUID;
 
-public record SessionDto(UUID id, UUID accountId, UUID phoneId, int level) {}
+public record SessionDto(UUID id, UUID userId, UUID deviceId, int level) {}

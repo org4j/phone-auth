@@ -5,5 +5,5 @@ public enum Flow {
   SIGN_IN,
   RECOVERY,
   PASSWORD_CHANGE,
-  DELETION
+  CLOSURE
 }

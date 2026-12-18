@@ -120,3 +120,23 @@ databaseChangeLog:
             tableName: consent
             columns:
               - column: { name: key_thumbprint, type: varchar(64), constraints: { nullable: false }, remarks: The DPoP key of the phone that gave it }
+  - changeSet:
+      id: phone-auth-004-users-and-devices
+      author: phone-auth
+      changes:
+        - renameTable: { schemaName: "${phone-auth.schema}", oldTableName: account, newTableName: users }
+        - renameTable: { schemaName: "${phone-auth.schema}", oldTableName: phone, newTableName: device }
+        - renameColumn: { schemaName: "${phone-auth.schema}", tableName: device, oldColumnName: account_id, newColumnName: user_id }
+        - renameColumn: { schemaName: "${phone-auth.schema}", tableName: consent, oldColumnName: account_id, newColumnName: user_id }
+        - renameColumn: { schemaName: "${phone-auth.schema}", tableName: session, oldColumnName: account_id, newColumnName: user_id }
+        - renameColumn: { schemaName: "${phone-auth.schema}", tableName: session, oldColumnName: phone_id, newColumnName: device_id }
+        - renameColumn: { schemaName: "${phone-auth.schema}", tableName: device_key, oldColumnName: phone_id, newColumnName: device_id }
+        - sql:
+            sql: >-
+              alter index ${phone-auth.schema}.uq_account_open_number rename to uq_users_open_number;
+              alter table ${phone-auth.schema}.device rename constraint uq_phone_account_key to uq_device_user_key;
+              alter table ${phone-auth.schema}.device rename constraint fk_phone_account to fk_device_user;
+              alter table ${phone-auth.schema}.consent rename constraint fk_consent_account to fk_consent_user;
+              alter table ${phone-auth.schema}.session rename constraint fk_session_account to fk_session_user;
+              alter table ${phone-auth.schema}.session rename constraint fk_session_phone to fk_session_device;
+              alter table ${phone-auth.schema}.device_key rename constraint fk_device_key_phone to fk_device_key_device

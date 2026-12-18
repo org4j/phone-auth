@@ -2,7 +2,7 @@ package io.github.org4j.phoneauth.model;
 
 import io.github.org4j.phoneauth.constant.PhoneAuthConstants;
 
-public record Device(String model, String system, String address) {
+public record DeviceInfo(String model, String system, String address) {
 
   public String label() {
     String rest =
